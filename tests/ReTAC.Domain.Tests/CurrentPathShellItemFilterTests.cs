@@ -50,8 +50,10 @@ public class CurrentPathShellItemFilterTests
         }
     }
 
+    // N-05: 属性はシェル項目が持つ値で決め、ファイルへ問い合わせ直さない（ネットワーク越しだと項目ごとに待たされる）。
+    // 項目を作った後でフォルダを消しても結果が変わらないことで、問い合わせていないことを確かめる
     [Fact]
-    public void 有効なShell項目でも属性を取得できなければ除外する()
+    public void 属性はファイルへ問い合わせずシェル項目の値で決める()
     {
         var path = Path.Combine(Path.GetTempPath(), $"retac-filter-{Guid.NewGuid():N}");
         Directory.CreateDirectory(path);
@@ -62,7 +64,7 @@ public class CurrentPathShellItemFilterTests
         try
         {
             var filter = new CurrentPathShellItemFilter(Path.GetTempPath(), new ShellTreeVisibility(true, true));
-            Assert.Equal(1, filter.IncludeItem(pointer));
+            Assert.Equal(0, filter.IncludeItem(pointer));
         }
         finally
         {

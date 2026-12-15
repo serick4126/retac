@@ -476,7 +476,18 @@ public sealed class FileListView : Control
         _bigIcons = null;
         _font = new Font(_theme.FontFamily, _theme.FontSize);
         _measure = new TextMeasure(_font, DeviceDpi);
-        _icons = new ShellIcons(Scaled(16));
+        _icons = NewIcons(Scaled(16));
+    }
+
+    /// <summary>
+    /// N-05: 描画から使うアイコン。パスで決まるもの（実行ファイル・ショートカット）は背景で取り、届いたら描き直す。
+    /// UI の同期コンテキストが無い（テストで窓を作らずに使う）ときは、その場で取る。
+    /// </summary>
+    private ShellIcons NewIcons(int size)
+    {
+        var icons = new ShellIcons(size) { PathIconsOn = SynchronizationContext.Current as WindowsFormsSynchronizationContext };
+        icons.PathIconArrived += () => { if (!IsDisposed) Invalidate(); };
+        return icons;
     }
 
     /// <summary>
@@ -523,7 +534,7 @@ public sealed class FileListView : Control
         if (UsesBigIcons && _bigIcons?.Size != IconSizeFor(_mode))
         {
             _bigIcons?.Dispose();
-            _bigIcons = new ShellIcons(IconSizeFor(_mode));
+            _bigIcons = NewIcons(IconSizeFor(_mode));
         }
         if (IsGridMode)
         {

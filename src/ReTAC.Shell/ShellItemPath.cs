@@ -11,7 +11,9 @@ public static class ShellItemPath
 
     public static string RootOf(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || File.Exists(path))
+        // N-05: 文字列だけで決める。ここは自動更新のたびに UI スレッドで通るので、File.Exists などで
+        // ネットワーク・クラウドのフォルダへ問い合わせると、そのたびに画面が止まる
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
             throw new ArgumentException("実フォルダの絶対パスが必要です。", nameof(path));
 
         if (path.StartsWith(@"\\", StringComparison.Ordinal))

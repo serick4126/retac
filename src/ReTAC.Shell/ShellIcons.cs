@@ -54,13 +54,76 @@ public sealed class ShellIcons : IDisposable
         SHGetFileInfo(path, 0, out var info, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_DISPLAYNAME) != IntPtr.Zero
         && !string.IsNullOrEmpty(info.szDisplayName) ? info.szDisplayName : null;
 
+    /// <summary>
+    /// N-05: 指定すると、パスで決まるアイコン（実行ファイル・ショートカットなど）をこの文脈の外の背景のスレッドで取る。
+    /// 届くまでは拡張子の共通のアイコンを返し、届いたらこの文脈で <see cref="PathIconArrived"/> を知らせる。
+    /// 描画（UI スレッド）から使うときに渡す。null なら従来どおりその場で取る（背景のスレッドから使う呼び出し側）。
+    /// </summary>
+    public SynchronizationContext? PathIconsOn { get; init; }
+
+    /// <summary>背景で取ったアイコンがキャッシュに入った（<see cref="PathIconsOn"/> の文脈で呼ばれる）。</summary>
+    public event Action? PathIconArrived;
+
+    private readonly HashSet<string> _loading = new(StringComparer.OrdinalIgnoreCase);
+    private bool _disposed;
+
     public Bitmap? ForFile(string fullPath)
     {
         var extension = Path.GetExtension(fullPath);
-        var key = SelfIconed.Contains(extension) ? fullPath : extension;
         // SHGFI_USEFILEATTRIBUTES を使うため、拡張子キーのときは実ファイルに触れない
         // （応答しないネットワークドライブで固まらせないため。N-05）
-        return Get(key, key == fullPath ? fullPath : "x" + extension, FILE_ATTRIBUTE_NORMAL, useFileAttributes: true);
+        if (!SelfIconed.Contains(extension)) return Get(extension, "x" + extension, FILE_ATTRIBUTE_NORMAL, useFileAttributes: true);
+        if (PathIconsOn is not { } ui || _cache.ContainsKey(fullPath))
+            return Get(fullPath, fullPath, FILE_ATTRIBUTE_NORMAL, useFileAttributes: true);
+
+        // N-05: パスで決まるアイコンはファイルの中身を読む。描画の途中で読むと、ネットワークやクラウドのフォルダでは
+        // 1 件ごとに待たされ、その間画面全体が止まっていた（クラウドでは手元に無いファイルの取り寄せも起こしうる）
+        if (_loading.Add(fullPath)) PathIconLoader.Enqueue(this, fullPath, ui);
+        return Get(extension, "x" + extension, FILE_ATTRIBUTE_NORMAL, useFileAttributes: true);
+    }
+
+    /// <summary>背景で取ったアイコンを受け取る（PathIconsOn の文脈）。閉じた後なら捨てる。</summary>
+    private void Accept(string fullPath, Bitmap? bitmap)
+    {
+        _loading.Remove(fullPath);
+        if (_disposed) { bitmap?.Dispose(); return; }
+        if (_cache.Count >= PathKeyLimit) DropPathKeyed();   // Get と同じく、入れる前に捨てる
+        _cache[fullPath] = bitmap!;
+        PathIconArrived?.Invoke();
+    }
+
+    /// <summary>
+    /// N-05: パスで決まるアイコンを取る 1 本の STA のスレッド（プロセスで共有）。
+    /// shortcut: 応答しないパスが 1 件あると後ろの要求も待つ。その間は拡張子のアイコンのまま描けるので、画面は止まらない
+    /// </summary>
+    private static class PathIconLoader
+    {
+        private static readonly System.Collections.Concurrent.BlockingCollection<(ShellIcons Owner, string Path, SynchronizationContext Ui)> Queue = new();
+        private static readonly Lazy<Thread> Worker = new(() =>
+        {
+            var thread = new Thread(Work) { IsBackground = true, Name = "ShellIcons" };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            return thread;
+        });
+
+        public static void Enqueue(ShellIcons owner, string path, SynchronizationContext ui)
+        {
+            _ = Worker.Value;
+            Queue.Add((owner, path, ui));
+        }
+
+        private static void Work()
+        {
+            foreach (var (owner, path, ui) in Queue.GetConsumingEnumerable())
+            {
+                Bitmap? bitmap = null;
+                try { bitmap = owner.Load(path, FILE_ATTRIBUTE_NORMAL, useFileAttributes: true); }
+                catch (Exception) { }   // 1 件の失敗でスレッドを落とさない。拡張子のアイコンのままになるだけ
+                try { ui.Post(_ => owner.Accept(path, bitmap), null); }
+                catch (Exception) { bitmap?.Dispose(); }   // 窓が閉じた後は届け先が無い
+            }
+        }
     }
 
     /// <summary>
@@ -149,6 +212,7 @@ public sealed class ShellIcons : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         foreach (var bitmap in _cache.Values) bitmap?.Dispose();
         _cache.Clear();
     }

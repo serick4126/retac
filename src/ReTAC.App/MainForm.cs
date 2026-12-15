@@ -31,14 +31,10 @@ public sealed class MainForm : Form, IBookmarkHost
     private readonly FileTypeFilter _fileTypes;
     /// <summary>`X` の入力欄が持つ実行履歴（16.10 節）。フォルダ履歴とは別物。</summary>
     private readonly List<string> _commandHistory = [];
-    // R-67 / N-01: カレントフォルダ直下だけを監視する。属性とサイズの変化も更新の契機
-    private readonly FileSystemWatcher _watcher = new()
-    {
-        IncludeSubdirectories = false,
-        // R-114: 作成日時の列・情報のために、作成日時だけの変化も拾う
-        NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
-                     | NotifyFilters.Attributes | NotifyFilters.Size | NotifyFilters.LastWrite | NotifyFilters.CreationTime,
-    };
+    // R-67 / N-01: カレントフォルダ直下だけを監視する。WatchCurrentFolder が背景で作り、移るたびに作り直す
+    private FileSystemWatcher? _watcher;
+    /// <summary>最後に出した監視の要求の番号。背景で作り終えた監視が古ければ使わずに捨てる。</summary>
+    private int _watchGeneration;
     // 連続した通知をまとめる。1 件ごとに開き直すと大量コピー中に描画が追いつかない
     private readonly System.Windows.Forms.Timer _autoRefresh = new() { Interval = 300 };
     private SortOrder _sortOrder;
@@ -251,13 +247,6 @@ public sealed class MainForm : Form, IBookmarkHost
         _driveBar.VirtualDropped += (_, drop) => AcceptVirtualDrop(DropReceptacle.DriveBar, drop.Items, drop.Destination, drop.Allowed);
         _addressBar.VirtualDropped += (_, drop) => AcceptVirtualDrop(DropReceptacle.AddressBar, drop.Items, drop.Destination, drop.Allowed);
 
-        _watcher.SynchronizingObject = this;   // R-23: 通知を UI スレッドで受ける
-        _watcher.Created += (_, _) => ScheduleAutoRefresh();
-        _watcher.Deleted += (_, _) => ScheduleAutoRefresh();
-        _watcher.Renamed += (_, _) => ScheduleAutoRefresh();
-        _watcher.Changed += (_, _) => ScheduleAutoRefresh();
-        _watcher.Error += (_, _) => ScheduleAutoRefresh();
-
         _autoRefresh.Tick += (_, _) =>
         {
             // モーダルダイアログの表示中は触らない。
@@ -290,7 +279,7 @@ public sealed class MainForm : Form, IBookmarkHost
         {
             ToolQueueHost.Queue.Changed -= OnQueueChanged;
             Application.RemoveMessageFilter(_mouseButtons);
-            _watcher.Dispose();
+            StopWatching();
             _autoRefresh.Dispose();
             _driveTree.Dispose();
             _desktopTree.Dispose();
@@ -1309,7 +1298,7 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool RunOperation(bool silentOverwrite, Action<ShellFileOperation> build, Action<ShellFileOperation>? finished = null)
     {
         // 転送中に自動更新が何度も走らないよう、終わってから 1 回だけ開き直す
-        _watcher.EnableRaisingEvents = false;
+        StopWatching();
         // R-109-3: 実行中はアップデータからの終了依頼を断る。Execute はシェルの進捗の中でメッセージを回すので、
         // 転送の途中で依頼が届きうる
         using var running = s_quitGate.BeginOperation();
@@ -1908,7 +1897,7 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         _list.Focus();
         // ドライブのボタンはルートを指す。数字キーと同じく、前にいた場所へ戻す
-        _ = OpenFolderAsync(FolderEnumerator.IsDriveRoot(path) ? LastFolderOn(path) : path);
+        _ = FolderEnumerator.IsDriveRoot(path) ? OpenLastFolderOnAsync(path) : OpenFolderAsync(path);
     }
 
     /// <summary>
@@ -3007,22 +2996,38 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool Reload(string? cursorName = null, IReadOnlySet<string>? marks = null, bool revealCursor = false)
     {
         if (_currentFolder.Length == 0) return false;
+        _ = ReloadAsync(cursorName, marks, revealCursor);
+        return true;
+    }
 
-        // 6 章: カレントフォルダが消えたら、表示できる階層まで遡る（上限はドライブルート）
-        var folder = _currentFolder;
-        while (!Directory.Exists(folder) && FolderEnumerator.ParentOf(folder) is { } parent)
+    private async Task ReloadAsync(string? cursorName, IReadOnlySet<string>? marks, bool revealCursor)
+    {
+        var (start, generation) = (_currentFolder, _openGeneration);
+        // 6 章: カレントフォルダが消えたら、表示できる階層まで遡る（上限はドライブルート）。
+        // N-05: 存在の確認は背景で行う。自動更新のたびに通るので、UI スレッドで確かめると
+        // ネットワークやクラウドのフォルダでは返事を待つ間、画面と閉じるボタンまで止まっていた
+        var climb = Task.Run(() =>
         {
-            cursorName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-            folder = parent;
-        }
-        if (!Directory.Exists(folder)) return false;   // ドライブごと消えた場合の起動フォルダ復帰は段7
+            var (folder, name) = (start, cursorName);
+            while (!Directory.Exists(folder) && FolderEnumerator.ParentOf(folder) is { } parent)
+            {
+                name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+                folder = parent;
+            }
+            // ドライブごと消えた場合の起動フォルダ復帰は段7
+            return Directory.Exists(folder) ? (folder, name) : ((string Folder, string? Name)?)null;
+        });
+        // 応答しなければ今の表示のまま。待っている間に別のフォルダへ移った・開き直したなら、古い確認の結果は使わない（R-7）
+        if (await Task.WhenAny(climb, Task.Delay(EnumerationTimeout)) != climb) return;
+        if (IsDisposed || generation != _openGeneration || !PathEquals(start, _currentFolder)) return;
+        if (await climb is not { } result) return;
+        var (found, foundName) = result;
 
         // その場の再表示なら、カーソルとマークは列挙後に読み直す（keepCursor）。
         // 遡った場合は消えたフォルダの名前に合わせ、マークは持ち越さない
-        _ = cursorName is null
-            ? OpenFolderAsync(folder, record: false, keepCursor: true, revealCursor: revealCursor)
-            : OpenFolderAsync(folder, cursorName, record: false, restoreMarks: marks);
-        return true;
+        await (foundName is null
+            ? OpenFolderAsync(found, record: false, keepCursor: true, revealCursor: revealCursor)
+            : OpenFolderAsync(found, foundName, record: false, restoreMarks: marks));
     }
 
     /// <summary>
@@ -3229,16 +3234,30 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool GoHistory(string? folder, bool record = true)
     {
         if (folder is null) return false;
-        if (!Directory.Exists(folder))
+        _ = GoHistoryAsync(folder, record);
+        return true;
+    }
+
+    private async Task GoHistoryAsync(string folder, bool record)
+    {
+        var generation = _openGeneration;
+        // N-05: 履歴のフォルダはネットワークにあることがある。存在の確認は背景で行い、UI スレッドで待たない
+        var exists = Task.Run(() => Directory.Exists(folder));
+        if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists)
+        {
+            MessageBox.Show(this, $"{folder} が応答しません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (IsDisposed || generation != _openGeneration) return;   // R-7: 待っている間に別の移動が始まった
+        if (!await exists)
         {
             // 存在しないフォルダは履歴から外す
             _history.Forget(folder);
             MessageBox.Show(this, $"{folder} は見つかりません。履歴から削除しました。",
                 "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return true;
+            return;
         }
-        _ = OpenFolderAsync(folder, record: record);
-        return true;
+        await OpenFolderAsync(folder, record: record);
     }
 
     /// <summary>R-39-4: カレントドライブのルートへ。他のドライブへは移動しない。</summary>
@@ -3254,16 +3273,29 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         if (number is < 1 or > 9) return false;
         // 準備されていないドライブは OpenFolderAsync がエラーを提示する（6 章）
-        _ = OpenFolderAsync(LastFolderOn($"{(char)('A' + number - 1)}:\\"));
+        _ = OpenLastFolderOnAsync($"{(char)('A' + number - 1)}:\\");
         return true;
     }
 
     /// <summary>
-    /// そのドライブで最後にいたフォルダ。無ければ、あるいは消えていればルート。
+    /// そのドライブで最後にいたフォルダを開く。無ければ、あるいは消えていればルート。
     /// 卓駆はドライブを行き来しても前にいた場所へ戻る。作業の続きがそこにあるため。
     /// </summary>
-    private string LastFolderOn(string root) =>
-        _settings.DriveFolders.TryGetValue(root, out var last) && Directory.Exists(last) ? last : root;
+    private async Task OpenLastFolderOnAsync(string root)
+    {
+        var target = root;
+        if (_settings.DriveFolders.TryGetValue(root, out var last))
+        {
+            var generation = _openGeneration;
+            // N-05: 存在の確認は背景で行う。応答しないネットワークドライブで UI スレッドを止めない
+            var exists = Task.Run(() => Directory.Exists(last));
+            // 応答しないドライブへは移らない。エラーも出さない（R-32 の運用。ルートを開けなかったときと同じ）
+            if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists) return;
+            if (IsDisposed || generation != _openGeneration) return;   // R-7: 待っている間に別の移動が始まった
+            if (await exists) target = last;
+        }
+        await OpenFolderAsync(target);
+    }
 
     /// <summary>R-7: 最後に出した表示要求の番号。古い列挙の結果を捨てるために使う。</summary>
     private int _openGeneration;
@@ -3412,19 +3444,74 @@ public sealed class MainForm : Form, IBookmarkHost
     }
 
     /// <summary>カレントフォルダの監視先を移す。監視できないドライブでも動作は続ける。</summary>
+    /// <remarks>
+    /// N-05: 監視を付ける（フォルダを開いて変更の通知を頼む）のも外す（頼んだ通知を取り消す）も、ネットワークやクラウドの
+    /// フォルダでは返事を待たされる。表示のたび（自動更新を含む）に UI スレッドで付け替えていたので、そのたびに画面が止まっていた。
+    /// 付け替えは背景で行い、古い監視は捨てるだけにする。
+    /// </remarks>
     private void WatchCurrentFolder()
     {
-        try
+        StopWatching();
+        var (folder, generation) = (_currentFolder, _watchGeneration);
+        _ = StartWatchingAsync(folder, generation);
+    }
+
+    private async Task StartWatchingAsync(string folder, int generation)
+    {
+        var watcher = await Task.Run(() =>
         {
-            _watcher.EnableRaisingEvents = false;
-            _watcher.Path = _currentFolder;
-            _watcher.EnableRaisingEvents = true;
-        }
-        catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or IOException)
-        {
-            // 監視できないだけで表示は成立する。`W` / `F5` の手動更新が残っている
-            _watcher.EnableRaisingEvents = false;
-        }
+            FileSystemWatcher? created = null;
+            try
+            {
+                created = new FileSystemWatcher(folder)
+                {
+                    IncludeSubdirectories = false,
+                    // R-114: 作成日時の列・情報のために、作成日時だけの変化も拾う
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
+                                 | NotifyFilters.Attributes | NotifyFilters.Size | NotifyFilters.LastWrite | NotifyFilters.CreationTime,
+                };
+                created.Created += OnWatcherEvent;
+                created.Deleted += OnWatcherEvent;
+                created.Renamed += OnWatcherEvent;
+                created.Changed += OnWatcherEvent;
+                created.Error += OnWatcherEvent;
+                created.EnableRaisingEvents = true;
+                return created;
+            }
+            catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or IOException or UnauthorizedAccessException)
+            {
+                // 監視できないだけで表示は成立する。`W` / `F5` の手動更新が残っている
+                created?.Dispose();
+                return null;
+            }
+        });
+        if (watcher is null) return;
+        // 作っている間に別のフォルダへ移った・転送が始まった・窓が閉じた
+        if (IsDisposed || generation != _watchGeneration) { DisposeWatcherInBackground(watcher); return; }
+        _watcher = watcher;
+    }
+
+    /// <summary>今の監視を外す。作りかけの監視も、届いたら捨てさせる。</summary>
+    private void StopWatching()
+    {
+        _watchGeneration++;
+        if (_watcher is not { } old) return;
+        _watcher = null;
+        DisposeWatcherInBackground(old);
+    }
+
+    // N-05: 通知の取り消しはネットワークの返事を待つことがある
+    private static void DisposeWatcherInBackground(FileSystemWatcher watcher) => _ = Task.Run(watcher.Dispose);
+
+    /// <summary>
+    /// 監視の通知（背景のスレッド）。R-23: 自動更新は UI スレッドで行う。外した後の監視から遅れて届いた通知は捨てる。
+    /// SynchronizingObject を使わないのは、捨てる途中の監視の通知が、閉じた窓へ送られて例外になるため。
+    /// </summary>
+    private void OnWatcherEvent(object? sender, EventArgs e)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        try { BeginInvoke(() => { if (ReferenceEquals(sender, _watcher)) ScheduleAutoRefresh(); }); }
+        catch (InvalidOperationException) { }   // 閉じる途中でハンドルが消えた
     }
 
     /// <summary>16.4 節の絞り込み。すべて ON なら判定そのものを省く。</summary>

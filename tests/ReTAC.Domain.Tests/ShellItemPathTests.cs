@@ -23,18 +23,4 @@ public class ShellItemPathTests
     {
         Assert.Throws<ArgumentException>(() => ShellItemPath.RootOf(path));
     }
-
-    [Fact]
-    public void 実在するファイルパスを拒否する()
-    {
-        var path = Path.GetTempFileName();
-        try
-        {
-            Assert.Throws<ArgumentException>(() => ShellItemPath.RootOf(path));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
 }

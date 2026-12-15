@@ -58,6 +58,39 @@ public class ShellIconsTests
         Assert.NotNull(icons.ForPath("notepad.exe"));
     }
 
+    /// <summary>
+    /// N-05: 描画から使うときは、パスで決まるアイコンをその場で取らない（ネットワークやクラウドのフォルダで画面が止まる）。
+    /// まず拡張子の共通のアイコンを返し、背景で取ったものは指定の文脈へ届けてから使う。
+    /// </summary>
+    [Fact]
+    public void 描画用ではパスで決まるアイコンを背景で取り指定の文脈へ届ける()
+    {
+        var ui = new QueueContext();
+        using var icons = new ShellIcons(16) { PathIconsOn = ui };
+        var arrived = 0;
+        icons.PathIconArrived += () => arrived++;
+        var path = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+
+        // 絵そのものは比べない（シェルがアイコンを返さない環境がある）。取り方の順序だけを確かめる
+        icons.ForFile(path);
+        icons.ForFile(path);   // 届く前に何度描いても、取りに行くのは 1 回
+        Assert.Equal(0, arrived);
+
+        Assert.True(ui.Posted.TryTake(out var deliver, TimeSpan.FromSeconds(30)), "背景で取った結果が届かない");
+        deliver();   // UI スレッドの代わりに、ここで受け取る
+        Assert.Equal(1, arrived);
+
+        icons.ForFile(path);   // 届いた後はキャッシュから返し、取り直さない
+        Assert.False(ui.Posted.TryTake(out _, TimeSpan.FromMilliseconds(500)));
+    }
+
+    /// <summary>Post を溜めるだけの文脈（UI スレッドの代わり）。</summary>
+    private sealed class QueueContext : SynchronizationContext
+    {
+        public System.Collections.Concurrent.BlockingCollection<Action> Posted { get; } = new();
+        public override void Post(SendOrPostCallback d, object? state) => Posted.Add(() => d(state));
+    }
+
     [Theory]
     [InlineData(48)]
     [InlineData(96)]
