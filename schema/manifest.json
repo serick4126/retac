@@ -7464,11 +7464,11 @@
     "A-01": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1664
+        "line": 1668
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1698
+        "line": 1702
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -7600,11 +7600,11 @@
     "B-07": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 461
+        "line": 462
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1611
+        "line": 1615
       },
       {
         "file": "src/ReTAC.Domain/Listing/ColumnLayout.cs",
@@ -7654,7 +7654,7 @@
     "B-11": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1539
+        "line": 1543
       }
     ],
     "B-15": [
@@ -8198,7 +8198,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1542
+        "line": 1546
       },
       {
         "file": "src/ReTAC.App/KeyAssignPage.cs",
@@ -8528,7 +8528,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 488
+        "line": 492
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -8738,15 +8738,15 @@
     "R-01-4": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 862
+        "line": 866
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1332
+        "line": 1336
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1351
+        "line": 1355
       },
       {
         "file": "src/ReTAC.Domain/Listing/NameWidths.cs",
@@ -8756,7 +8756,7 @@
     "R-01-5": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1516
+        "line": 1520
       },
       {
         "file": "src/ReTAC.Domain/Listing/ColumnLayout.cs",
@@ -8770,19 +8770,19 @@
     "R-01-6": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1332
+        "line": 1336
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1333
+        "line": 1337
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1355
+        "line": 1359
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1363
+        "line": 1367
       },
       {
         "file": "src/ReTAC.App/Rendering/EntryMetrics.cs",
@@ -8820,19 +8820,19 @@
     "R-01-7": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 698
+        "line": 702
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1281
+        "line": 1285
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1372
+        "line": 1376
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1378
+        "line": 1382
       },
       {
         "file": "src/ReTAC.App/Rendering/EntryMetrics.cs",
@@ -8970,7 +8970,7 @@
     "R-10": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1663
+        "line": 1667
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -9042,7 +9042,7 @@
       },
       {
         "file": "src/ReTAC.App/LeftPanel.cs",
-        "line": 80
+        "line": 82
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -10040,7 +10040,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1556
+        "line": 1560
       },
       {
         "file": "src/ReTAC.App/IncrementalSearchBar.cs",
@@ -10070,27 +10070,27 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1597
+        "line": 1601
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1614
+        "line": 1618
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1687
+        "line": 1691
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1916
+        "line": 1920
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1919
+        "line": 1923
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1994
+        "line": 1998
       },
       {
         "file": "src/ReTAC.Domain/Listing/ColumnLayout.cs",
@@ -10140,7 +10140,7 @@
     "R-11-3": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1534
+        "line": 1538
       },
       {
         "file": "src/ReTAC.Domain/Selection/ListState.cs",
@@ -10160,11 +10160,11 @@
     "R-11-5": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 977
+        "line": 981
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1227
+        "line": 1231
       },
       {
         "file": "src/ReTAC.App/Rendering/MarkStar.cs",
@@ -10210,7 +10210,7 @@
     "R-110-1": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1750
+        "line": 1754
       },
       {
         "file": "src/ReTAC.App/ShellDrag.cs",
@@ -10244,15 +10244,15 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 990
+        "line": 994
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1171
+        "line": 1175
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1241
+        "line": 1245
       },
       {
         "file": "src/ReTAC.App/Rendering/ItemFrames.cs",
@@ -10286,11 +10286,11 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1778
+        "line": 1782
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1797
+        "line": 1801
       },
       {
         "file": "src/ReTAC.Domain/Listing/ColumnLayout.cs",
@@ -10328,7 +10328,7 @@
     "R-111": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1663
+        "line": 1667
       }
     ],
     "R-111-1": [
@@ -10338,7 +10338,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1903
+        "line": 1907
       }
     ],
     "R-111-2": [
@@ -10400,11 +10400,11 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1736
+        "line": 1740
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1834
+        "line": 1838
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -10526,7 +10526,7 @@
     "R-112-1": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 440
+        "line": 441
       },
       {
         "file": "src/ReTAC.Domain/Listing/FileViewSettings.cs",
@@ -10572,7 +10572,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 499
+        "line": 503
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -10634,51 +10634,51 @@
     "R-113": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 553
+        "line": 557
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 590
+        "line": 594
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 608
+        "line": 612
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 629
+        "line": 633
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 639
+        "line": 643
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 949
+        "line": 953
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 968
+        "line": 972
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1022
+        "line": 1026
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1332
+        "line": 1336
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1404
+        "line": 1408
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1415
+        "line": 1419
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1437
+        "line": 1441
       },
       {
         "file": "src/ReTAC.App/FileViewPage.cs",
@@ -10752,15 +10752,11 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 629
+        "line": 633
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 678
-      },
-      {
-        "file": "src/ReTAC.App/FileListView.cs",
-        "line": 782
+        "line": 682
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
@@ -10768,19 +10764,23 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 806
+        "line": 790
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 897
+        "line": 810
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 981
+        "line": 901
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1969
+        "line": 985
+      },
+      {
+        "file": "src/ReTAC.App/FileListView.cs",
+        "line": 1973
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -10854,11 +10854,11 @@
     "R-115": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 446
+        "line": 447
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 714
+        "line": 718
       },
       {
         "file": "src/ReTAC.App/FileViewPage.cs",
@@ -10892,31 +10892,31 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 250
+        "line": 251
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 997
+        "line": 1001
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1181
+        "line": 1185
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1299
+        "line": 1303
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1304
+        "line": 1308
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1675
+        "line": 1679
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1810
+        "line": 1814
       },
       {
         "file": "src/ReTAC.App/Rendering/ItemFrames.cs",
@@ -10954,39 +10954,39 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 251
+        "line": 252
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 292
+        "line": 293
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 325
+        "line": 326
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 328
+        "line": 329
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 511
+        "line": 515
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 877
+        "line": 881
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 997
+        "line": 1001
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1251
+        "line": 1255
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 2034
+        "line": 2064
       },
       {
         "file": "src/ReTAC.Domain/Entries/CloudFiles.cs",
@@ -11044,27 +11044,27 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 292
+        "line": 293
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 366
+        "line": 367
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 511
+        "line": 515
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 997
+        "line": 1001
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1251
+        "line": 1255
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1271
+        "line": 1275
       },
       {
         "file": "src/ReTAC.Domain/Listing/FileViewSettings.cs",
@@ -11090,35 +11090,35 @@
     "R-119": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 590
+        "line": 594
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1016
+        "line": 1020
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1022
+        "line": 1026
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1147
+        "line": 1151
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1181
+        "line": 1185
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1195
+        "line": 1199
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1280
+        "line": 1284
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1420
+        "line": 1424
       },
       {
         "file": "src/ReTAC.Domain/Listing/FileViewSettings.cs",
@@ -11160,7 +11160,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1539
+        "line": 1543
       },
       {
         "file": "src/ReTAC.App/KeyAssignPage.cs",
@@ -11216,23 +11216,19 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 524
+        "line": 528
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 868
+        "line": 872
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1026
+        "line": 1030
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1035
-      },
-      {
-        "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1050
+        "line": 1039
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
@@ -11240,39 +11236,43 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1083
+        "line": 1058
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1455
+        "line": 1087
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1464
+        "line": 1459
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1479
+        "line": 1468
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1503
+        "line": 1483
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1589
+        "line": 1507
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1648
+        "line": 1593
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1793
+        "line": 1652
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1809
+        "line": 1797
+      },
+      {
+        "file": "src/ReTAC.App/FileListView.cs",
+        "line": 1813
       },
       {
         "file": "src/ReTAC.App/Rendering/ItemFrames.cs",
@@ -11346,31 +11346,31 @@
     "R-121": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 437
+        "line": 438
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 597
+        "line": 601
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 714
+        "line": 718
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 814
+        "line": 818
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1216
+        "line": 1220
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1455
+        "line": 1459
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1464
+        "line": 1468
       },
       {
         "file": "src/ReTAC.Domain/Commands/CommandId.cs",
@@ -11416,35 +11416,35 @@
     "R-122": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 561
+        "line": 565
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 577
+        "line": 581
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 580
+        "line": 584
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 714
+        "line": 718
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 814
+        "line": 818
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 885
+        "line": 889
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1121
+        "line": 1125
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1147
+        "line": 1151
       },
       {
         "file": "src/ReTAC.App/Rendering/RowColors.cs",
@@ -11510,23 +11510,23 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 226
+        "line": 227
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 246
+        "line": 247
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 285
+        "line": 286
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 288
+        "line": 289
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 829
+        "line": 833
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -11560,19 +11560,19 @@
     "R-124": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 238
+        "line": 239
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 248
+        "line": 249
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 258
+        "line": 259
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 533
+        "line": 537
       },
       {
         "file": "src/ReTAC.Domain/Selection/Lasso.cs",
@@ -11816,7 +11816,7 @@
     "R-128": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1939
+        "line": 1943
       },
       {
         "file": "src/ReTAC.Domain/Listing/FileViewSettings.cs",
@@ -12960,7 +12960,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1845
+        "line": 1849
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -13468,7 +13468,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1541
+        "line": 1545
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -13906,7 +13906,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 499
+        "line": 503
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -14772,7 +14772,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1620
+        "line": 1624
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -14790,11 +14790,11 @@
     "R-65-2": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1663
+        "line": 1667
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1687
+        "line": 1691
       }
     ],
     "R-65-3": [
@@ -14830,7 +14830,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 2022
+        "line": 2026
       },
       {
         "file": "src/ReTAC.App/KeyAssignPage.cs",
@@ -14838,7 +14838,7 @@
       },
       {
         "file": "src/ReTAC.App/LeftPanel.cs",
-        "line": 74
+        "line": 76
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -14898,7 +14898,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 2032
+        "line": 2062
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -14982,15 +14982,27 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 482
+        "line": 483
+      },
+      {
+        "file": "src/ReTAC.App/FileListView.cs",
+        "line": 486
+      },
+      {
+        "file": "src/ReTAC.App/FileListView.cs",
+        "line": 2036
       },
       {
         "file": "src/ReTAC.App/LeftPanel.cs",
-        "line": 71
+        "line": 40
       },
       {
         "file": "src/ReTAC.App/LeftPanel.cs",
-        "line": 80
+        "line": 73
+      },
+      {
+        "file": "src/ReTAC.App/LeftPanel.cs",
+        "line": 82
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -15190,7 +15202,7 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1949
+        "line": 1953
       },
       {
         "file": "src/ReTAC.Domain/Listing/ContentLayout.cs",
@@ -15302,15 +15314,15 @@
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1699
+        "line": 1703
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1727
+        "line": 1731
       },
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1763
+        "line": 1767
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -16250,7 +16262,7 @@
       },
       {
         "file": "src/ReTAC.App/LeftPanel.cs",
-        "line": 74
+        "line": 76
       },
       {
         "file": "src/ReTAC.App/LeftPanelCommands.cs",
@@ -17154,7 +17166,7 @@
     "V-09": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1864
+        "line": 1868
       }
     ],
     "V-10": [
@@ -17232,7 +17244,7 @@
     "V-14": [
       {
         "file": "src/ReTAC.App/FileListView.cs",
-        "line": 1507
+        "line": 1511
       }
     ],
     "V-15": [

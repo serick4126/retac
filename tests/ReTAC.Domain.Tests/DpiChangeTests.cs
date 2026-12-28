@@ -122,6 +122,89 @@ public class DpiChangeTests
         Assert.Contains(3, list.State.Marks);
     });
 
+    /// <summary>上下のバーの高さも変わって大きさの変更が何度か届くので、本物の主ウィンドウで確かめる。</summary>
+    [Theory]
+    [InlineData(FileViewMode.List)]
+    [InlineData(FileViewMode.Details)]
+    [InlineData(FileViewMode.MediumIcons)]
+    [InlineData(FileViewMode.Tiles)]
+    [InlineData(FileViewMode.Content)]
+    public void 拡大率が変わっても見ている所はカーソルの位置へ動かない(FileViewMode mode) => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var list = Find<FileListView>(form)!;
+        list.SetView(mode, new FileViewSettings(), new Dictionary<string, int?>(), SortOrder.Default);
+        list.SetEntries(Enumerable.Range(0, 800).Select(i => TestEntries.File($"file{i:D3}.txt")).ToList());
+        list.ScrollWheel(-5);
+        var (dpi, first) = (form.DeviceDpi, list.FirstVisibleIndex);
+        Assert.True(first > 0 && !list.IsCursorVisible);
+
+        foreach (var next in new[] { dpi * 2, dpi })
+        {
+            ChangeDpi(form, next);
+            Application.DoEvents();
+            // 先頭に見えていた項目が、先頭の行（一覧は左端の列）に残る
+            var bounds = FileViewScroll.VisibleBounds(list.Layout, list.ScrollPosition, first);
+            var top = FileViewScroll.VisibleBounds(list.Layout, list.ScrollPosition, list.FirstVisibleIndex);
+            Assert.Equal(mode == FileViewMode.List ? top.X : top.Y, mode == FileViewMode.List ? bounds.X : bounds.Y);
+            Assert.False(list.IsCursorVisible);
+            first = list.FirstVisibleIndex;   // 1 行の項目の数が変わると、同じ行の先頭は別の項目になる
+        }
+    });
+
+    [Fact]
+    public void 拡大率が変わると見えていたカーソルは見えたままになる() => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var list = Find<FileListView>(form)!;
+        list.SetEntries(Enumerable.Range(0, 800).Select(i => TestEntries.File($"file{i:D3}.txt")).ToList(), cursorIndex: 500);
+        Assert.True(list.IsCursorVisible);
+
+        ChangeDpi(form, form.DeviceDpi * 2);
+        Application.DoEvents();
+
+        Assert.True(list.IsCursorVisible);
+    });
+
+    [Fact]
+    public void ファイルリストのスクロールバーの太さが変わり元に戻る() => RunPerMonitor(() =>
+    {
+        using var list = List(FileViewMode.Details);
+        using var form = Host(list);
+        var (dpi, vertical, horizontal) = (list.DeviceDpi, list.Controls.OfType<VScrollBar>().Single(), list.Controls.OfType<HScrollBar>().Single());
+        var before = (vertical.Width, horizontal.Height);
+
+        ChangeDpi(form, dpi * 2);
+        Assert.Equal((SystemInformation.GetVerticalScrollBarWidthForDpi(dpi * 2), SystemInformation.GetHorizontalScrollBarHeightForDpi(dpi * 2)),
+            (vertical.Width, horizontal.Height));
+        Assert.True(vertical.Width > before.Width);
+
+        ChangeDpi(form, dpi);
+        Assert.Equal(before, (vertical.Width, horizontal.Height));
+    });
+
+    /// <summary>テストではメニューの窓が本物の画面の拡大率を読むので、文字の大きさを直接変えて、開き直したときに測り直すことを見る。</summary>
+    [Fact]
+    public void 左パネルの選択欄のメニューは開き直すたびに行の高さを測り直す() => RunPerMonitor(() =>
+    {
+        using var panel = new LeftPanel();
+        using var form = Host(panel);
+        var selector = panel.Controls.OfType<Button>().Single();
+        var menu = selector.ContextMenuStrip!;
+        void Open() => typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(selector, [EventArgs.Empty]);
+
+        Open();
+        var height = menu.Items[0].Height;
+        menu.Close();
+        using var font = new Font(menu.Font.FontFamily, menu.Font.Size * 2);
+        menu.Font = font;
+        Open();
+        var after = menu.Items[0].Height;
+        menu.Close();
+
+        Assert.InRange((double)after / height, 1.5, 2.5);
+    });
+
     /// <summary>
     /// 変わった後に開いたウィンドウの経路。部品は窓ができる前と後で拡大率が変わり、変更の知らせは来ない。
     /// 画面の拡大率に左右されないよう、2 倍を知らせてから窓だけを作り直し、画面の拡大率へ戻る形で確かめる。
@@ -321,6 +404,8 @@ public class DpiChangeTests
     public void 続けて変わったときは最後の拡大率で一度だけ組み直す() => RunPerMonitor(() =>
     {
         using var form = Main();
+        ChangeDpi(form, form.DeviceDpi);   // サインインの後に拡大率が変わった環境では、作ったときの値と今の値が違うので、先にそろえる
+        Application.DoEvents();
         var (dpi, menu) = (form.DeviceDpi, form.MainMenuStrip);
 
         ChangeDpi(form, dpi * 2);
@@ -394,16 +479,24 @@ public class DpiChangeTests
             SettingsPage.Environment, @"C:\", _ => true);
         int[] Columns(SettingsDialog d) => [.. d.Controls.OfType<UserControl>().SelectMany(p => p.Controls.OfType<ListView>())
             .SelectMany(l => l.Columns.Cast<ColumnHeader>()).Select(c => c.Width)];
-        int[] columns;
         Size expected = default;
-        using (var normal = Dialog()) { CreateHandles(normal); (expected, columns) = (normal.ClientSize, Columns(normal)); }
-        StartedAt(192, () =>
+        int[] columns = [];
+        using var screen = Host();
+        StartedAt(screen.DeviceDpi, () =>
+        {
+            using var normal = Dialog();
+            CreateHandles(normal);
+            (expected, columns) = (normal.ClientSize, Columns(normal));
+        });
+        // 2 倍にすると、窓ができるときに Windows が画面の大きさまで縮め、そこから比例で小さくなる。画面に収まる倍率で見る
+        StartedAt(screen.DeviceDpi * 4 / 3, () =>
         {
             using var dialog = Dialog();
             CreateHandles(dialog);
             // 枠とタイトルバーも含めた大きさで拡大されるので、中身は少し広くなる。狭くなると切れる
-            Assert.InRange(dialog.ClientSize.Width, expected.Width, expected.Width + 12);
-            Assert.InRange(dialog.ClientSize.Height, expected.Height, expected.Height + SystemInformation.CaptionHeight);
+            var frame = dialog.Size - dialog.ClientSize;
+            Assert.InRange(dialog.ClientSize.Width, expected.Width, expected.Width + frame.Width);
+            Assert.InRange(dialog.ClientSize.Height, expected.Height, expected.Height + frame.Height);
             Assert.Equal(columns, Columns(dialog));
             foreach (var page in dialog.Controls.OfType<UserControl>())
                 Assert.True(page.Right <= dialog.ClientSize.Width && page.Bottom <= dialog.ClientSize.Height, page.GetType().Name);

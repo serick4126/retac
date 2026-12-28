@@ -213,6 +213,7 @@ public sealed class FileListView : Control
     {
         ResetNameTip();
         HotIndex = -1;
+        _viewBeforeDpi = null;   // 控えた添字は、もう別の項目を指す
         if (!keepScroll)
         {
             // 別のフォルダへ移った。押した時点の添字も中身の座標も、もう別の項目を指すので、
@@ -482,6 +483,9 @@ public sealed class FileListView : Control
         _font = DpiFont.Create(_theme.FontFamily, _theme.FontSize, _fontDpi);   // R-66-5
         _measure = new TextMeasure(_font, DeviceDpi);
         _icons = NewIcons(Scaled(16));
+        // R-66-5: 子のスクロールバーの太さは、WinForms も Windows も拡大率に合わせて直さない
+        _vScrollBar.Width = SystemInformation.GetVerticalScrollBarWidthForDpi(_fontDpi);
+        _hScrollBar.Height = SystemInformation.GetHorizontalScrollBarHeightForDpi(_fontDpi);
     }
 
     /// <summary>
@@ -659,8 +663,8 @@ public sealed class FileListView : Control
             FitToWindow = details.FitColumnsToWindow,
             ClientWidth = ClientSize.Width,
             ClientHeight = ClientSize.Height,
-            VerticalBarWidth = SystemInformation.VerticalScrollBarWidth,
-            HorizontalBarHeight = SystemInformation.HorizontalScrollBarHeight,
+            VerticalBarWidth = _vScrollBar.Width,
+            HorizontalBarHeight = _hScrollBar.Height,
             ExtensionOffset = showExtension && maxExt > 0 ? nameTextStart + baseWidth + Gap : 0,
         });
 
@@ -839,7 +843,7 @@ public sealed class FileListView : Control
     {
         base.OnResize(e);
         RecomputeLayout();
-        EnsureCursorVisible();
+        RestoreView();
     }
 
     private void EnsureCursorVisible()
@@ -2024,13 +2028,39 @@ public sealed class FileListView : Control
     {
         base.OnDpiChangedAfterParent(e);
         ApplyDpi();
+        // 主ウィンドウが後からメニューとバーを組み直し、もう一度大きさが変わる。その予約の後に放す
+        BeginInvoke(() => _viewBeforeDpi = null);
+    }
+
+    /// <summary>
+    /// R-66-5: 拡大率が変わる前に見ていた所。変わり終わるまでに大きさの変更が何度か届き、文字と大きさの片方だけが新しい途中の配置もできるので、
+    /// そのたびに変わる前の値から求め直す。
+    /// </summary>
+    private (int First, int ScrollX, bool CursorVisible)? _viewBeforeDpi;
+
+    protected override void OnDpiChangedBeforeParent(EventArgs e)
+    {
+        _viewBeforeDpi ??= (FirstVisibleIndex, _scroll.X, IsCursorVisible);
+        base.OnDpiChangedBeforeParent(e);
+    }
+
+    /// <summary>大きさが変わった後のスクロール位置。拡大率の変更の途中なら、見ていた所を保つ。</summary>
+    private void RestoreView()
+    {
+        if (_viewBeforeDpi is not { First: >= 0 } before) { EnsureCursorVisible(); return; }
+        // 先頭に見えていた項目を先頭に置く: 末尾から、その項目が見える所まで戻す（画面の中の位置をピクセルで保つと、余白も拡大されるので 1 行ずれる）
+        _scroll = _layout.Reveal(before.First, _layout.MaxScrollPosition(_state.Count, ViewportWidth, ViewportHeight), ViewportWidth, ViewportHeight);
+        // 詳細表示の横は、1 段の幅も拡大率に比例するので、段の数のまま保つ
+        if (_mode == FileViewMode.Details) _scroll = _scroll with { X = before.ScrollX };
+        UpdateScrollBars();   // 範囲へのクランプもここ
+        if (before.CursorVisible) EnsureCursorVisible();
     }
 
     private void ApplyDpi()
     {
         RebuildFontResources();   // フォント・計測面・アイコンを新しい DPI で作り直す
         RecomputeLayout();        // R-66-3: 行高・列幅・拡張子の位置を再計算する
-        EnsureCursorVisible();
+        RestoreView();
         NextImageGeneration();    // R-117: 大きさが変わるので取り直す
         Invalidate();
     }
