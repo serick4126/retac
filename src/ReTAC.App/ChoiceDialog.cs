@@ -7,7 +7,7 @@ namespace ReTAC.App;
 /// 択一の問い合わせ。R-62 の「フォルダを新しく作成する／別の名前に変えて複写する」のように、
 /// エラーで止めずに対処を選ばせる場面で使う。先頭の選択肢が既定。
 /// </summary>
-public sealed class ChoiceDialog : Form
+public sealed class ChoiceDialog : DpiDialog
 {
     private readonly RadioButton[] _choices;
 

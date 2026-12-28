@@ -4,7 +4,7 @@ using System.Windows.Forms;
 namespace ReTAC.App;
 
 /// <summary>外部ツールの実行前の確認（F-03）。<see cref="OwnerModal"/> で出すための、OK / キャンセルだけのダイアログ。</summary>
-public sealed class ConfirmDialog : Form
+public sealed class ConfirmDialog : DpiDialog
 {
     public ConfirmDialog(string message)
     {

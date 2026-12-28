@@ -9,7 +9,7 @@ namespace ReTAC.App;
 /// モードレスで、開いたままでも一覧を操作できる。プロセス全体で 1 枚。
 /// Esc はこのウィンドウを閉じるだけで、キューは止めない（R-18）。
 /// </summary>
-public sealed class ExternalToolQueueForm : Form
+public sealed class ExternalToolQueueForm : DpiDialog
 {
     private static ExternalToolQueueForm? _instance;
 

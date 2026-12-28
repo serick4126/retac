@@ -14973,6 +14973,10 @@
         "line": 6
       },
       {
+        "file": "src/ReTAC.App/DpiDialog.cs",
+        "line": 7
+      },
+      {
         "file": "src/ReTAC.App/DpiMessages.cs",
         "line": 7
       },

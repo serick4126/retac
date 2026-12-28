@@ -6,7 +6,7 @@ using ReTAC.Domain.Tools;
 namespace ReTAC.App;
 
 /// <summary>入力ダイアログの引数の 1 行（固定の引数・マクロを含む引数）を入れる（R-133）。</summary>
-public sealed class PromptArgumentDialog : Form
+public sealed class PromptArgumentDialog : DpiDialog
 {
     private readonly PromptArgumentKind _kind;
     private readonly TextBox _input = new() { Bounds = new Rectangle(14, 34, 330, 23) };

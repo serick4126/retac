@@ -8,7 +8,7 @@ namespace ReTAC.App;
 /// 統合した設定画面の枠（R-102）。左のサイドバーで 7 ページを切り替え、下端の OK / キャンセル / 適用で
 /// 下書き（<see cref="SettingsDraft"/>）をまとめて確定する（R-102-3）。
 /// </summary>
-public sealed class SettingsDialog : Form
+public sealed class SettingsDialog : DpiDialog
 {
     private static readonly (SettingsPage Page, string Label)[] Sidebar =
     [

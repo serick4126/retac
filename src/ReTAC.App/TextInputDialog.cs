@@ -10,7 +10,7 @@ namespace ReTAC.App;
 /// R-46 / R-46-2: プリセットは<b>拡張子を含めた名前全体</b>を全選択で渡す。
 /// R-48: 誤りは操作を中止せず入力欄に戻す（差し戻しは <c>validate</c> を渡して行う）。
 /// </summary>
-public sealed class TextInputDialog : Form
+public sealed class TextInputDialog : DpiDialog
 {
     private readonly TextBox _input = new();
     /// <summary>

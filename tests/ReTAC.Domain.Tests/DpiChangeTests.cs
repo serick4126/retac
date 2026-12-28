@@ -33,8 +33,23 @@ public class DpiChangeTests
         // WinForms は、対応しているかを最初に触れたスレッドで決めて覚える。ほかのテストが先に走ると非対応になるので、ここで立てる。
         // 立てても、実際に働くのは上の設定をしたスレッドだけ
         ScaleHelper().GetField("s_processPerMonitorAware", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, true);
-        action();
+        // 画面の中で例外が起きると、WinForms はエラーの窓を出して止まり、テストを走らせている人の画面に残る。
+        // 窓を出させずに集め、テストの失敗として出す
+        LayoutFailures.Clear();
+        var errors = new List<Exception>();
+        void Catch(object? sender, ThreadExceptionEventArgs e)
+        {
+            if (e.Exception.Message.Contains("はみ出しています")) LayoutFailures.Add(e.Exception.Message);
+            else errors.Add(e.Exception);
+        }
+        Application.ThreadException += Catch;
+        try { action(); }
+        finally { Application.ThreadException -= Catch; }
+        Assert.Empty(errors);
     });
+
+    /// <summary>設定画面の、開発用ビルドの確認の失敗。起動時の拡大率の差し替えは文字の実寸に効かず、文字のはみ出しは当てにならないので、見るかはテストが決める。</summary>
+    private static readonly List<string> LayoutFailures = [];
 
     private static Type ScaleHelper() => typeof(Control).Assembly.GetReferencedAssemblies().Select(Assembly.Load)
         .Select(a => a.GetType("System.Windows.Forms.ScaleHelper")).First(t => t is not null)!;
@@ -544,14 +559,46 @@ public class DpiChangeTests
         });
     });
 
+    /// <summary>窓の枠の大きさは拡大率に比例しないので、窓ごと拡大すると中身の分が足りなくなり、下のボタンが切れる。</summary>
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    public void 起動時と違う拡大率で開いたダイアログの中身の大きさは起動し直したときと同じになる(int times, int over) => RunPerMonitor(() =>
+    {
+        using var screen = Host();
+        Size Client(int startedAt)
+        {
+            Size size = default;
+            StartedAt(startedAt, () =>
+            {
+                var settings = new AppSettings();
+                using var dialog = new SettingsDialog(SettingsDraft.From(settings, settings.ToKeyMap(), Theme.Default, new QuickAccessList(_ => null)),
+                    SettingsPage.Environment, @"C:\", _ => true) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000) };
+                dialog.Show();
+                Application.DoEvents();
+                size = dialog.ClientSize;
+            });
+            return size;
+        }
+        var (expected, actual) = (Client(screen.DeviceDpi), Client(screen.DeviceDpi * times / over));
+        Assert.True(Math.Abs(expected.Width - actual.Width) <= 1 && Math.Abs(expected.Height - actual.Height) <= 1, $"{expected} → {actual}");
+    });
+
+    /// <summary>主ウィンドウと、自分で大きさを決めるドライブの選択だけは別。</summary>
+    [Fact]
+    public void ダイアログはどれも中身の大きさを保つ土台を使う() =>
+        Assert.Empty(typeof(MainForm).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Form)) && !t.IsSubclassOf(typeof(DpiDialog))
+            && t != typeof(DpiDialog) && t != typeof(MainForm) && t != typeof(DriveSelectForm)).Select(t => t.Name));
+
     /// <summary>
-    /// 拡大率 1.5 倍で起動した後の画面。ページは表示するまで窓ができず、起動時の拡大率の大きさのままなので、
+    /// 起動時と拡大率が違う画面。ページは表示するまで窓ができず、起動時の拡大率の大きさのままなので、
     /// 利用者と同じように 1 ページずつ表示して、今の拡大率で起動し直したときの配置と比べる。
     /// </summary>
-    [Fact]
-    public void 大きい拡大率で起動した後に開いた設定画面のどのページも起動し直したときと同じ配置になる() => RunPerMonitor(() =>
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(3, 2)]
+    public void 起動時と違う拡大率で開いた設定画面のどのページも起動し直したときと同じ配置になる(int times, int over) => RunPerMonitor(() =>
     {
-        var debugFailure = "";
         List<(string Name, Rectangle Bounds)> Pages(int startedAt)
         {
             var result = new List<(string, Rectangle)>();
@@ -560,28 +607,21 @@ public class DpiChangeTests
                 var settings = new AppSettings();
                 using var dialog = new SettingsDialog(SettingsDraft.From(settings, settings.ToKeyMap(), Theme.Default, new QuickAccessList(_ => null)),
                     SettingsPage.Environment, @"C:\", _ => true) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000) };
-                // 開発用ビルドの確認（枠からのはみ出し）が失敗すると、WinForms がエラーの窓を出して止まるので、横取りする
-                void Catch(object? sender, ThreadExceptionEventArgs e) => debugFailure = e.Exception.Message;
-                Application.ThreadException += Catch;
-                try
+                dialog.Show();
+                for (var i = 0; i < 7; i++)
                 {
-                    dialog.Show();
-                    for (var i = 0; i < 7; i++)
-                    {
-                        Application.DoEvents();
-                        Collect(dialog, $"{dialog.SelectedPage}");
-                        // ファイル表示のページは、中でさらに切り替わる
-                        if (dialog.SelectedPage == SettingsPage.FileView && Find<FileViewPage>(dialog)!.Controls.OfType<ListBox>().First() is var modes)
-                            for (var mode = 0; mode < modes.Items.Count; mode++)
-                            {
-                                modes.SelectedIndex = mode;
-                                Application.DoEvents();
-                                Collect(dialog, $"{dialog.SelectedPage}{mode}");
-                            }
-                        dialog.TryHandleCmdKey(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Tab);
-                    }
+                    Application.DoEvents();
+                    Collect(dialog, $"{dialog.SelectedPage}");
+                    // ファイル表示のページは、中でさらに切り替わる
+                    if (dialog.SelectedPage == SettingsPage.FileView && Find<FileViewPage>(dialog)!.Controls.OfType<ListBox>().First() is var modes)
+                        for (var mode = 0; mode < modes.Items.Count; mode++)
+                        {
+                            modes.SelectedIndex = mode;
+                            Application.DoEvents();
+                            Collect(dialog, $"{dialog.SelectedPage}{mode}");
+                        }
+                    dialog.TryHandleCmdKey(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Tab);
                 }
-                finally { Application.ThreadException -= Catch; }
             });
             return result;
 
@@ -597,14 +637,14 @@ public class DpiChangeTests
         }
         using var screen = Host();
         var expected = Pages(screen.DeviceDpi);
-        Assert.Equal("", debugFailure);
-        var actual = Pages(screen.DeviceDpi * 3 / 2);
+        var actual = Pages(screen.DeviceDpi * times / over);
         Assert.Equal(expected.Select(x => x.Name), actual.Select(x => x.Name));
         // 拡大して縮めると端数の丸めで少しずれる
         static bool Near(Rectangle a, Rectangle b) =>
             Math.Abs(a.X - b.X) <= 3 && Math.Abs(a.Y - b.Y) <= 3 && Math.Abs(a.Width - b.Width) <= 3 && Math.Abs(a.Height - b.Height) <= 3;
         var moved = expected.Zip(actual).Where(x => !Near(x.First.Bounds, x.Second.Bounds)).Select(x => $"{x.First.Name}: {x.First.Bounds} → {x.Second.Bounds}").ToList();
-        Assert.True(moved.Count == 0 && debugFailure == "", string.Join(Environment.NewLine, moved.Prepend("[" + debugFailure + "]")));
+        moved.AddRange(LayoutFailures.Where(x => x.Contains("設定画面の枠から")));
+        Assert.True(moved.Count == 0, string.Join(Environment.NewLine, moved));
     });
 
     /// <summary>項目の大きさの下限と余白は起動時の拡大率で決まる。開いたままのバーには、その後の拡大率が伝わらない。</summary>

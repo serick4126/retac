@@ -10,7 +10,7 @@ namespace ReTAC.App;
 /// 表示する項目（表示順）と引数（送る順）の 2 つの表で組み立てる。送る順を表示順と別に持つのは、
 /// 項目の間に ${file} を挟む形（WinRAR の展開など）を作るため。インポート・変換・まとめる（R-134）もここで行う。
 /// </summary>
-public sealed class PromptSettingsDialog : Form
+public sealed class PromptSettingsDialog : DpiDialog
 {
     private readonly string _toolName;
     private readonly FolderHistory _history;

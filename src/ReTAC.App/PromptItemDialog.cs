@@ -9,7 +9,7 @@ namespace ReTAC.App;
 /// 入力ダイアログの 1 項目の編集（R-133）。種類は表示するだけで変えない（前回の値の意味が変わるため）。
 /// 欄は種類ごとに出し分ける。OK のときに定義と同じ検査をかける。
 /// </summary>
-public sealed class PromptItemDialog : Form
+public sealed class PromptItemDialog : DpiDialog
 {
     private readonly PromptItem _source;
     private readonly TextBox _label = new() { Width = 300 };

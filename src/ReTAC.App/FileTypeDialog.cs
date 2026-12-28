@@ -5,7 +5,7 @@ using ReTAC.Domain.Listing;
 namespace ReTAC.App;
 
 /// <summary>表示するファイルタイプの設定（0x82FF）。16.4 節の 7 項目。現行はすべて ON。</summary>
-public sealed class FileTypeDialog : Form
+public sealed class FileTypeDialog : DpiDialog
 {
     private readonly (CheckBox Box, Action<bool> Set)[] _items;
 

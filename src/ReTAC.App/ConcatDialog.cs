@@ -10,7 +10,7 @@ namespace ReTAC.App;
 /// R-35: <b>連結順を並べ替えられること</b>。順序の指定ができなければ機能として成立しない。
 /// R-35-2: 「EOF をカットする」（既定オン）と「末尾に改行コードをつける」の 2 つ。
 /// </summary>
-public sealed class ConcatDialog : Form
+public sealed class ConcatDialog : DpiDialog
 {
     private readonly List<Entry> _sources;
     private readonly ListBox _order = new() { Bounds = new Rectangle(14, 34, 340, 160) };

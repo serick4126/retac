@@ -8,7 +8,7 @@ namespace ReTAC.App;
 /// <c>Application.ProductVersion</c> にはコミットハッシュが付くが利用者には読めないので外す
 /// （必要なときは exe のプロパティに残っている）。
 /// </summary>
-public sealed class AboutDialog : Form
+public sealed class AboutDialog : DpiDialog
 {
     public AboutDialog()
     {

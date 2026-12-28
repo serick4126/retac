@@ -9,7 +9,7 @@ namespace ReTAC.App;
 /// 書き方の説明とスクリプトの例は挿入しない（見るだけ）。
 /// A-02: ↑↓ で選び、Enter で挿入、Esc で閉じる。
 /// </summary>
-public sealed class MacroReferenceDialog : Form
+public sealed class MacroReferenceDialog : DpiDialog
 {
     private readonly GroupedListView _entries = new()
     {

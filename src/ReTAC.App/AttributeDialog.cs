@@ -11,7 +11,7 @@ namespace ReTAC.App;
 /// R-49-2: 対象にフォルダを含むときだけ「サブフォルダのファイルも変更する」が効く。
 /// R-50: 「以降全て」で残りの対象に同じ設定を適用する。
 /// </summary>
-public sealed class AttributeDialog : Form
+public sealed class AttributeDialog : DpiDialog
 {
     private readonly CheckBox _changeAttributes = new() { Text = "属性を変更(&A)", AutoSize = true, Location = new Point(16, 44) };
     private readonly CheckBox _readOnly = new() { Text = "書込禁止(&R)", AutoSize = true, Location = new Point(40, 70) };

@@ -7,7 +7,7 @@ namespace ReTAC.App;
 /// ショートカットファイルの作成（`O` / 0x82F1）。
 /// R-58: 3 つのオプションをすべて実装する。いずれも都度切り替えて使用されている。
 /// </summary>
-public sealed class ShortcutDialog : Form
+public sealed class ShortcutDialog : DpiDialog
 {
     private readonly CheckBox _onDesktop = new() { Text = "デスクトップに作成する(&D)", AutoSize = true, Checked = true };
     private readonly CheckBox _withSuffix = new() { Text = "ショートカット名に「へのショートカット」を付ける(&S)", AutoSize = true };

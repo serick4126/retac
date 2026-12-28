@@ -54,7 +54,7 @@ public class ImeBlockTests
         {
             var text = File.ReadAllText(file);
             foreach (System.Text.RegularExpressions.Match m in
-                     System.Text.RegularExpressions.Regex.Matches(text, @"class\s+(\w+)(?:\([^)]*\))?\s*:\s*Form\b"))
+                     System.Text.RegularExpressions.Regex.Matches(text, @"(?<!abstract )class\s+(\w+)(?:\([^)]*\))?\s*:\s*(?:Form|DpiDialog)\b"))
                 forms[m.Groups[1].Value] = text;
         }
 

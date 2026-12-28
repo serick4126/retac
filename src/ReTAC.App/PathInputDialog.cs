@@ -13,7 +13,7 @@ namespace ReTAC.App;
 /// T6-2: `↑` フォルダ履歴 / `↓` クイックアクセス / `Shift+Enter` フォルダ参照（N-07）。
 /// 履歴は移動とコピー先で共通のひとつ（N-02）。
 /// </summary>
-public sealed class PathInputDialog : Form
+public sealed class PathInputDialog : DpiDialog
 {
     private readonly TextBox _input = new();
     private readonly CheckBox? _option;

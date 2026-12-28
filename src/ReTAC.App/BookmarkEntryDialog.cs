@@ -11,7 +11,7 @@ namespace ReTAC.App;
 /// 登録先の欄は種類で変わる。フォルダ・ファイルはパス、コマンドは選び直し、グループは題名だけ。
 /// 種類そのものは変えない（変えたければ消して足し直す）。
 /// </summary>
-public sealed class BookmarkEntryDialog : Form
+public sealed class BookmarkEntryDialog : DpiDialog
 {
     private readonly TextBox _title = new();
     private readonly TextBox _path = new();

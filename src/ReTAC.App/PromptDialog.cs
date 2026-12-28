@@ -11,7 +11,7 @@ namespace ReTAC.App;
 /// 項目の部分だけをスクロールにし、ボタンの行は常に見せる（150% 表示でフォルダの項目 10 個は 1366×768 に収まらない）。
 /// 2 列にはしない: ラベルの長さを利用者が決めるので、表示倍率との組み合わせで文字が重なる。
 /// </summary>
-public sealed class PromptDialog : Form
+public sealed class PromptDialog : DpiDialog
 {
     /// <summary>本文の幅（96 DPI の論理値）。コピー・移動のダイアログ（536）と同じ外幅になる</summary>
     private const int BodyWidth = 512;

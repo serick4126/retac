@@ -9,7 +9,7 @@ namespace ReTAC.App;
 /// ソートの設定（`S` / 0x8300）。16.5 節のダイアログに合わせる。
 /// 並べ方は R-05-2-2 の 4 択（昇順 / 降順 / 自然な昇順 / 自然な降順）。卓駆の 2 択から拡張した点。
 /// </summary>
-public sealed class SortDialog : Form
+public sealed class SortDialog : DpiDialog
 {
     private readonly (RadioButton Button, SortKey Key)[] _keys;
     private readonly (RadioButton Button, SortDirection Direction, ComparisonMode Mode)[] _methods;

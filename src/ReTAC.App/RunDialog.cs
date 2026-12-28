@@ -9,7 +9,7 @@ namespace ReTAC.App;
 /// R-46-4: カーソル位置のエントリ名をプリセットして全選択する。
 /// R-54 / R-54-2: ウィンドウ状態 3 択。作業ディレクトリはカレントフォルダ。
 /// </summary>
-public sealed class RunDialog : Form
+public sealed class RunDialog : DpiDialog
 {
     private readonly ComboBox _command = new() { DropDownStyle = ComboBoxStyle.DropDown };
     private readonly (RadioButton Button, ProcessWindowStyle Style)[] _styles;

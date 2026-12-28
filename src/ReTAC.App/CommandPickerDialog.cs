@@ -8,7 +8,7 @@ namespace ReTAC.App;
 /// <summary>
 /// R-89 / R-92: クイックアクセス・ブックマークに登録するコマンドを選ぶ。一覧はキー割り当ての画面と同じ（CommandCatalog）。
 /// </summary>
-public sealed class CommandPickerDialog : Form
+public sealed class CommandPickerDialog : DpiDialog
 {
     private readonly GroupedListView _commands = new()
     {

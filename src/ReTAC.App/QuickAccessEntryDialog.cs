@@ -8,7 +8,7 @@ namespace ReTAC.App;
 /// 「アクセスフォルダの追加」（16.2 節）。タイトル欄 ＋ フォルダ欄の 2 項目。
 /// 使えるキー操作を画面に印字し（R-47）、入力の誤りは中止せず入力欄に戻す（R-48）。
 /// </summary>
-public sealed class QuickAccessEntryDialog : Form
+public sealed class QuickAccessEntryDialog : DpiDialog
 {
     private readonly TextBox _title = new();
     private readonly TextBox _path = new();

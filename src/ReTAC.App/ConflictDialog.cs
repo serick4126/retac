@@ -12,7 +12,7 @@ namespace ReTAC.App;
 /// R-41-7: 「名前を変更し複写」を選ぶと名前を尋ね、入力された名前がまた当たればこのダイアログに戻る
 /// （戻ってきた衝突は「名前を変更し複写」を選んだ状態で出す）。
 /// </summary>
-public sealed class ConflictDialog : Form
+public sealed class ConflictDialog : DpiDialog
 {
     private readonly (RadioButton Button, CopyCondition Condition)[] _choices;
 
