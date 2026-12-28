@@ -732,7 +732,7 @@
       "status": "enforced",
       "specIds": ["R-142"],
       "applies": ["app:ReTAC"],
-      "rule": "受けた起動要求は UI スレッドで、要求の処理（窓を作って開き始める）を済ませてから成功を返す（後に回さない）。同じ Id はプロセスが終わるまで 1 回だけ実行する。終わる途中（更新の終了依頼・ExitThread の後）は受け付けない。受けた側はファイルシステムに触らない（存在は送る側が確かめる）。",
+      "rule": "受けた起動要求は UI スレッドで、要求の処理（窓を作って開き始める）を済ませてから成功を返す（後に回さない）。同じ Id はプロセスが終わるまで 1 回だけ実行する。期限（StartupRequest.Deadline）を過ぎた要求は実行せず、送る側は期限の後も少し送り直してから諦める（諦めた要求が後から開かない）。終わる途中（更新の終了依頼・ExitThread の後）は受け付けない。受けた側はファイルシステムに触らない（存在は送る側が確かめる）。",
       "enforcedBy": "SingleInstanceHost.Accept（PipeListener が Control.Invoke で呼ぶ）",
       "testedBy": "tests/ReTAC.Domain.Tests/SingleInstanceTests.cs"
     },

@@ -26,8 +26,10 @@ internal interface IInstanceChannel { ForwardReply TryForward(StartupRequest req
 /// <summary>
 /// R-142: 動いている側へ渡す起動の要求。<see cref="Id"/> は送る側が起動のたびに 1 つ作り、再送しても同じ値を使う
 /// （受けた側が処理した後で返事が届かなくても、再送で同じ窓が増えない）。存在の確認は送る側が済ませてあり、受けた側は触らない。
+/// <see cref="Deadline"/> は送る側が諦める時刻の手前（<see cref="Environment.TickCount64"/>。0 は期限なし）。
+/// 受けた側は、過ぎた要求を実行しない（「開けませんでした」と知らせた後に窓が開かないように）。
 /// </summary>
-internal sealed record StartupRequest(Guid Id, StartupPathKind Kind, string? Folder, string? FileName, string? Raw);
+internal sealed record StartupRequest(Guid Id, StartupPathKind Kind, string? Folder, string? FileName, string? Raw, long Deadline = 0);
 
 /// <summary>R-142: 設定ファイルの書く先の決め方と、排他・パイプの名前。</summary>
 internal static class SettingsLocation
@@ -164,6 +166,7 @@ internal static class SingleInstance
     /// <summary>
     /// R-142: 排他を取れたときだけ Start。取れなければ渡し、渡せなければ時間切れまで繰り返す。
     /// 返事が無いことだけでは Start にしない（返事が遅れただけの側・K-5 で終了を取り消した側が残り、同じ設定を書くプロセスが 2 つになる）。
+    /// 期限（<paramref name="limit"/>）を過ぎても <see cref="Grace"/> の間は送り直し、期限の前に実行されていれば「済んだ」と受け取る。
     /// </summary>
     internal static StartupDecision Decide(IInstanceLock lockObj, IInstanceChannel channel, StartupRequest request,
         TimeSpan limit, TimeSpan interval, Func<TimeSpan> elapsed, Action<TimeSpan> wait, out GiveUpReason reason)
@@ -175,12 +178,13 @@ internal static class SingleInstance
             var reply = channel.TryForward(request);
             if (reply == ForwardReply.Forwarded) return StartupDecision.Forwarded;
             if (reply != ForwardReply.NoListener) reason = GiveUpReason.NoAnswer;
-            if (elapsed() >= limit) return StartupDecision.GiveUp;
+            if (elapsed() >= limit + Grace) return StartupDecision.GiveUp;
             wait(interval);
         }
     }
 
     internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(10), Interval = TimeSpan.FromMilliseconds(200);
+    internal static readonly TimeSpan Grace = TimeSpan.FromSeconds(3);
 }
 
 internal enum ReceiveKind { OpenNew, BringLast }
@@ -190,7 +194,7 @@ internal sealed record ReceivePlan(ReceiveKind Kind, string? Folder, string? Sel
 
 /// <summary>R-142: 受けた起動要求の受け付け。UI スレッドで呼ぶ（<see cref="PipeListener"/> が Control.Invoke で渡す）。</summary>
 internal sealed class SingleInstanceHost(QuitForUpdateGate gate, Func<bool> isExiting, Action<StartupRequest> perform,
-    Action<string, Func<StartupRequest, string>> listen, Action<Exception> log)
+    Action<string, Func<StartupRequest, string>> listen, Action<Exception> log, Func<long>? now = null)
 {
     // 処理済みの Id はプロセスが終わるまで全部覚える（1 件 16 バイト。件数に上限を付けると、返事を失った要求の再送が上限を越えた後に再実行される）
     private readonly HashSet<Guid> _done = [];
@@ -208,8 +212,9 @@ internal sealed class SingleInstanceHost(QuitForUpdateGate gate, Func<bool> isEx
     /// <summary>要求を受けたときの返事を、UI スレッドで決める。"ok" を返す時点で、要求の処理（窓を作って開き始める）は済んでいる。</summary>
     internal string Accept(StartupRequest request)
     {
+        if (_done.Contains(request.Id)) return "ok";   // 済んだものは、終了依頼や期限の後でも「済んだ」と返す
+        if (request.Deadline != 0 && (now?.Invoke() ?? Environment.TickCount64) > request.Deadline) return "busy";
         if (gate.OnStateQuery() == UpdateProtocol.Quitting) return "busy";
-        if (_done.Contains(request.Id)) return "ok";
         if (isExiting()) return "busy";   // 更新用のゲートが守らない終了の経路（最後の窓を閉じた後・完全終了）
         try { perform(request); }
         catch (Exception ex)

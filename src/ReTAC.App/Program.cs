@@ -77,7 +77,8 @@ internal static class Program
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 1;
         }
-        var request = new StartupRequest(Guid.NewGuid(), startup.Kind, startup.Folder, startup.FileName, startup.Raw);
+        var request = new StartupRequest(Guid.NewGuid(), startup.Kind, startup.Folder, startup.FileName, startup.Raw,
+            Environment.TickCount64 + (long)SingleInstance.Limit.TotalMilliseconds);
         var clock = Stopwatch.StartNew();
         var decision = SingleInstance.Decide(new HeldLock(locks, chosen), new PipeChannel(instanceKey), request,
             SingleInstance.Limit, SingleInstance.Interval, () => clock.Elapsed, Thread.Sleep, out var giveUp);

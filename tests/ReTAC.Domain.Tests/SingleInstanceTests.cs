@@ -315,12 +315,34 @@ public class SingleInstanceTests : IDisposable
         Assert.Equal(GiveUpReason.NoListener, reason);
     }
 
+    [Fact]
+    public void Startup_KeepsAskingDuringGrace()
+    {
+        // 期限（10 秒）を過ぎても少し送り直す。期限の直前に実行されていれば「済んだ」と返る
+        var clock = TimeSpan.Zero;
+        var channel = new ClockChannel(() => clock >= TimeSpan.FromSeconds(12) ? ForwardReply.Forwarded : ForwardReply.NoAnswer);
+        var decision = SingleInstance.Decide(new FakeLock(false), channel, Request, SingleInstance.Limit,
+            SingleInstance.Interval, () => clock, wait => clock += wait, out _);
+        Assert.Equal(StartupDecision.Forwarded, decision);
+
+        clock = TimeSpan.Zero;
+        Assert.Equal(StartupDecision.GiveUp, SingleInstance.Decide(new FakeLock(false), new ClockChannel(() => ForwardReply.NoAnswer),
+            Request, SingleInstance.Limit, SingleInstance.Interval, () => clock, wait => clock += wait, out _));
+        Assert.Equal(SingleInstance.Limit + SingleInstance.Grace, clock);
+    }
+
+    private sealed class ClockChannel(Func<ForwardReply> reply) : IInstanceChannel
+    {
+        public ForwardReply TryForward(StartupRequest request) => reply();
+    }
+
     // ---- 受けた側 --------------------------------------------------------
 
     private sealed class HostFixture
     {
         public QuitForUpdateGate Gate { get; } = new();
         public bool Exiting { get; set; }
+        public long Now { get; set; }
         public int Runs { get; private set; }
         public Func<StartupRequest, bool> Fails { get; set; } = _ => false;
         public List<StartupRequest> Performed { get; } = [];
@@ -334,9 +356,40 @@ public class SingleInstanceTests : IDisposable
                 if (Fails(request)) throw new InvalidOperationException("boom");
                 Runs++;
                 Performed.Add(request);
-            }, (key, accept) => Listening.Add((key, accept)), _ => { });
+            }, (key, accept) => Listening.Add((key, accept)), _ => { }, () => Now);
             Host.Attach();
         }
+    }
+
+    [Fact]
+    public void Accept_ExpiredIsNotExecuted()
+    {
+        var f = new HostFixture { Now = 1001 };
+        Assert.Equal("busy", f.Host.Accept(Req() with { Deadline = 1000 }));
+        Assert.Equal(0, f.Runs);
+        f.Now = 1000;
+        Assert.Equal("ok", f.Host.Accept(Req() with { Deadline = 1000 }));
+    }
+
+    [Fact]
+    public void Accept_ExpiredButDoneIsOk()
+    {
+        var f = new HostFixture { Now = 1 };
+        var request = Req() with { Deadline = 1000 };
+        Assert.Equal("ok", f.Host.Accept(request));
+        f.Now = 2000;
+        Assert.Equal("ok", f.Host.Accept(request));
+        f.Gate.OnRequest(false, () => { });   // 終了依頼の後でも、済んだものは済んだと返す
+        Assert.Equal("ok", f.Host.Accept(request));
+        Assert.Equal(1, f.Runs);
+    }
+
+    [Fact]
+    public void Accept_NoDeadlineIsExecuted()
+    {
+        var f = new HostFixture { Now = long.MaxValue };
+        Assert.Equal("ok", f.Host.Accept(Req()));   // 期限の無い要求（前の版から届いたもの）
+        Assert.Equal(1, f.Runs);
     }
 
     private static StartupRequest Req(string? folder = @"C:\x") => new(Guid.NewGuid(), StartupPathKind.Folder, folder, null, folder);

@@ -7542,7 +7542,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 115
+        "line": 116
       }
     ],
     "B-04": [
@@ -8362,7 +8362,7 @@
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 166
+        "line": 168
       },
       {
         "file": "src/ReTAC.App/UpdateProtocol.cs",
@@ -9638,7 +9638,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 94
+        "line": 95
       },
       {
         "file": "src/ReTAC.App/Rendering/Theme.cs",
@@ -9764,7 +9764,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 96
+        "line": 97
       },
       {
         "file": "src/ReTAC.App/Rendering/Theme.cs",
@@ -11814,11 +11814,11 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 130
+        "line": 131
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 330
+        "line": 335
       },
       {
         "file": "src/ReTAC.App/StartupPathProbe.cs",
@@ -12696,7 +12696,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 119
+        "line": 120
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
@@ -12716,39 +12716,39 @@
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 32
+        "line": 34
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 40
+        "line": 42
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 110
+        "line": 112
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 141
+        "line": 143
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 165
+        "line": 167
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 188
+        "line": 192
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 191
+        "line": 195
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 239
+        "line": 244
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 290
+        "line": 295
       }
     ],
     "R-143": [
@@ -13580,7 +13580,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 190
+        "line": 191
       }
     ],
     "R-26-2": [
@@ -13594,11 +13594,11 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 179
+        "line": 180
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 190
+        "line": 191
       },
       {
         "file": "src/ReTAC.App/StartupPathProbe.cs",
@@ -14006,7 +14006,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 105
+        "line": 106
       }
     ],
     "R-40-7": [
@@ -14620,11 +14620,11 @@
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 35
+        "line": 37
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
-        "line": 51
+        "line": 53
       }
     ],
     "R-56": [
@@ -17220,7 +17220,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 130
+        "line": 131
       },
       {
         "file": "src/ReTAC.App/ToolLauncher.cs",
