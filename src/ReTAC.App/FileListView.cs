@@ -848,6 +848,12 @@ public sealed class FileListView : Control
 
     private void EnsureCursorVisible()
     {
+        _viewBeforeDpi = null;   // これからはここを見ている
+        RevealCursor();
+    }
+
+    private void RevealCursor()
+    {
         if (_state.Count == 0) return;
         _scroll = _layout.Reveal(_state.CursorIndex, _scroll, ViewportWidth, ViewportHeight);
         UpdateScrollBars();
@@ -1815,6 +1821,7 @@ public sealed class FileListView : Control
     /// </summary>
     private void AfterScroll()
     {
+        _viewBeforeDpi = null;
         if (LassoActive)
         {
             var (cx, cy) = ToContent(_lassoMouse);
@@ -2028,13 +2035,11 @@ public sealed class FileListView : Control
     {
         base.OnDpiChangedAfterParent(e);
         ApplyDpi();
-        // 主ウィンドウが後からメニューとバーを組み直し、もう一度大きさが変わる。その予約の後に放す
-        BeginInvoke(() => _viewBeforeDpi = null);
     }
 
     /// <summary>
-    /// R-66-5: 拡大率が変わる前に見ていた所。変わり終わるまでに大きさの変更が何度か届き、文字と大きさの片方だけが新しい途中の配置もできるので、
-    /// そのたびに変わる前の値から求め直す。
+    /// R-66-5: 拡大率が変わる前に見ていた所。大きさの変更は、文字とそろわない途中でも、バーの組み直しやドライブのアイコンが届いた後にも来るので、
+    /// そのたびにこの値から求め直す。スクロールするかカーソルを見せるまで持ち続ける（続けて変わっても、少しずつずれていかない）。
     /// </summary>
     private (int First, int ScrollX, bool CursorVisible)? _viewBeforeDpi;
 
@@ -2053,7 +2058,7 @@ public sealed class FileListView : Control
         // 詳細表示の横は、1 段の幅も拡大率に比例するので、段の数のまま保つ
         if (_mode == FileViewMode.Details) _scroll = _scroll with { X = before.ScrollX };
         UpdateScrollBars();   // 範囲へのクランプもここ
-        if (before.CursorVisible) EnsureCursorVisible();
+        if (before.CursorVisible) RevealCursor();
     }
 
     private void ApplyDpi()

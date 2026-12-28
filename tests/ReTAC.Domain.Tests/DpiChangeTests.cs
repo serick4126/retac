@@ -6,6 +6,7 @@ using ReTAC.App;
 using ReTAC.App.Rendering;
 using ReTAC.Domain.Listing;
 using ReTAC.Domain.Navigation;
+using ReTAC.Shell;
 using SortOrder = ReTAC.Domain.Listing.SortOrder;
 
 namespace ReTAC.Domain.Tests;
@@ -143,13 +144,21 @@ public class DpiChangeTests
         {
             ChangeDpi(form, next);
             Application.DoEvents();
+            form.Height -= 1;   // ドライブのアイコンが届いた後など、遅れて来る大きさの変更
             // 先頭に見えていた項目が、先頭の行（一覧は左端の列）に残る
             var bounds = FileViewScroll.VisibleBounds(list.Layout, list.ScrollPosition, first);
             var top = FileViewScroll.VisibleBounds(list.Layout, list.ScrollPosition, list.FirstVisibleIndex);
             Assert.Equal(mode == FileViewMode.List ? top.X : top.Y, mode == FileViewMode.List ? bounds.X : bounds.Y);
             Assert.False(list.IsCursorVisible);
-            first = list.FirstVisibleIndex;   // 1 行の項目の数が変わると、同じ行の先頭は別の項目になる
         }
+
+        // 自分でスクロールした後は、その所を見ている
+        list.ScrollWheel(-3);
+        var moved = list.FirstVisibleIndex;
+        Assert.True(moved > first);
+        ChangeDpi(form, dpi * 2);
+        Application.DoEvents();
+        Assert.True(list.FirstVisibleIndex > first);
     });
 
     [Fact]
@@ -183,26 +192,56 @@ public class DpiChangeTests
         Assert.Equal(before, (vertical.Width, horizontal.Height));
     });
 
-    /// <summary>テストではメニューの窓が本物の画面の拡大率を読むので、文字の大きさを直接変えて、開き直したときに測り直すことを見る。</summary>
+    /// <summary>開いたことのあるメニューは、前の拡大率の大きさを持ち続ける。新しく作れば今の拡大率になる。</summary>
     [Fact]
-    public void 左パネルの選択欄のメニューは開き直すたびに行の高さを測り直す() => RunPerMonitor(() =>
+    public void 左パネルの選択欄のメニューは拡大率が変わると作り直されキーの表記も残る() => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var selector = Find<LeftPanel>(form)!.Controls.OfType<Button>().Single();
+        var menu = selector.ContextMenuStrip!;
+        string?[] Keys(ContextMenuStrip m) => [.. m.Items.OfType<ToolStripMenuItem>().Select(i => i.Text + i.ShortcutKeyDisplayString)];
+        var keys = Keys(menu);
+        Assert.Contains(keys, k => k!.Contains("Ctrl+B"));
+
+        ChangeDpi(form, form.DeviceDpi * 2);
+        Application.DoEvents();
+
+        Assert.NotSame(menu, selector.ContextMenuStrip);
+        Assert.True(menu.IsDisposed);
+        Assert.Equal(keys, Keys(selector.ContextMenuStrip!));
+    });
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint FindWindowEx(nint parent, nint after, string className, string? name);
+
+    /// <summary>隠れている間の窓は、画面の拡大率に付いて行かない。中のツリーは、出したときに作り直さないとアイコンが前の大きさのまま残る。</summary>
+    [Fact]
+    public void 隠れている間に拡大率が変わったツリーは出したときに作り直す() => RunPerMonitor(() =>
     {
         using var panel = new LeftPanel();
         using var form = Host(panel);
-        var selector = panel.Controls.OfType<Button>().Single();
-        var menu = selector.ContextMenuStrip!;
-        void Open() => typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(selector, [EventArgs.Empty]);
+        using var tree = new DriveTreeView(NameSpaceTreeRootKind.Desktop);
+        using var other = new Panel();
+        nint Native() => FindWindowEx(tree.Handle, 0, "NamespaceTreeControl", null);
+        void Show(Control view) { panel.ShowView(LeftPanelViewKind.DesktopTree, view); CreateHandles(form); }
+        Show(tree);
+        var native = Native();
+        Assert.NotEqual(0, native);
 
-        Open();
-        var height = menu.Items[0].Height;
-        menu.Close();
-        using var font = new Font(menu.Font.FontFamily, menu.Font.Size * 2);
-        menu.Font = font;
-        Open();
-        var after = menu.Items[0].Height;
-        menu.Close();
+        Show(other);
+        Show(tree);
+        Assert.Equal(native, Native());   // 拡大率が変わっていなければ、展開状態を失わないよう作り直さない
 
-        Assert.InRange((double)after / height, 1.5, 2.5);
+        Show(other);
+        DpiMessages.Send(tree, tree.DeviceDpi * 2);
+        Show(tree);
+        Assert.NotEqual(0, Native());
+        Assert.NotEqual(native, Native());
+
+        native = Native();
+        ChangeDpi(form, form.DeviceDpi * 2);
+        Show(tree);
+        Assert.Equal(native, Native());   // 出ている間は、ツリーが自分で付いて行く
     });
 
     /// <summary>
@@ -385,7 +424,7 @@ public class DpiChangeTests
         using var form = Main();
         var (dpi, menu) = (form.DeviceDpi, form.MainMenuStrip!);
         var bar = Find<BookmarkBar>(form)!;
-        var (icon, barHeight, menuHeight) = (bar.ImageScalingSize.Width, bar.Height, menu.Height);
+        var (icon, barHeight, menuHeight, text) = (bar.ImageScalingSize.Width, bar.Height, menu.Height, bar.Items[0].Font.SizeInPoints);
 
         ChangeDpi(form, dpi * 2);
         Application.DoEvents();
@@ -394,9 +433,11 @@ public class DpiChangeTests
         Assert.Equal(16 * dpi * 2 / 96, bar.ImageScalingSize.Width);
         Assert.All(bar.Items.Cast<ToolStripItem>().Where(i => i.Image is not null), i => Assert.Equal(16 * dpi * 2 / 96, i.Image!.Width));
         Assert.InRange((double)bar.Height / barHeight, 1.7, 2.3);
+        Assert.InRange(bar.Items[0].Font.SizeInPoints / text, 1.8, 2.2);   // 案内の文字
 
         ChangeDpi(form, dpi);
         Application.DoEvents();
+        Assert.Equal(text, bar.Items[0].Font.SizeInPoints);
         Assert.Equal((icon, barHeight, menuHeight), (bar.ImageScalingSize.Width, bar.Height, form.MainMenuStrip!.Height));
     });
 

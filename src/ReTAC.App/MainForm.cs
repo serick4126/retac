@@ -1786,7 +1786,9 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         if (IsDisposed || _builtDpi == DeviceDpi) return;   // 続けて変わったときは、最後の 1 回だけ
         foreach (var item in _menu.Items.OfType<ToolStripMenuItem>()) item.HideDropDown();
+        _leftPanel.RebuildSelectorMenu();   // キーの表記は、次の RebuildMenu が入れ直す
         RebuildMenu();
+        _bookmarkBar.Font = Rendering.DpiFont.Menu(DeviceDpi);
         RebuildBookmarkBar();
         _bookmarkBar.SetRowHeight(_topRow.RowHeight, _topRow.SideMargin);   // 上部の行の高さが変わらなくても、余白は変わる
         // 表示していないビューは、このウィンドウの子ではないので知らせが届かない

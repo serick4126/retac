@@ -249,6 +249,12 @@ public sealed class DriveTreeView : Control, IMessageFilter
     protected override void OnHandleDestroyed(EventArgs e)
     {
         Application.RemoveMessageFilter(this);
+        ReleaseHost();
+        base.OnHandleDestroyed(e);
+    }
+
+    private void ReleaseHost()
+    {
         _dragCandidatePath = null;
         if (_hostCreated)
         {
@@ -263,7 +269,20 @@ public sealed class DriveTreeView : Control, IMessageFilter
         _requestedFromTree = false;
         _resetPending = true;
         _pendingDownPoint = null;
-        base.OnHandleDestroyed(e);
+    }
+
+    /// <summary>NSTC が最後に付いて行けた拡大率。</summary>
+    private int _hostDpi;
+
+    /// <summary>
+    /// R-66-5: 左パネルに出した直後に呼ぶ。隠れている間の窓は画面の拡大率に付いて行かず、NSTC は出し直しても前の大きさのアイコンを使い続けるので、
+    /// その間に変わっていたら作り直す（手で開いた枝は閉じ、今のフォルダまで開き直す）。
+    /// </summary>
+    internal void MatchDpi()
+    {
+        if (!_hostCreated || _hostDpi == DeviceDpi) return;
+        ReleaseHost();
+        CreateOrApply();
     }
 
     protected override void OnSizeChanged(EventArgs e)
@@ -275,6 +294,7 @@ public sealed class DriveTreeView : Control, IMessageFilter
     protected override void OnDpiChangedAfterParent(EventArgs e)
     {
         base.OnDpiChangedAfterParent(e);
+        if (Parent is not null) _hostDpi = DeviceDpi;   // 出ている間は NSTC が自分で付いて行く
         if (_hostCreated) ResizeHost();
     }
 
@@ -294,6 +314,7 @@ public sealed class DriveTreeView : Control, IMessageFilter
             {
                 _host.Create(Handle, ClientRectangle);
                 _hostCreated = true;
+                _hostDpi = DeviceDpi;
             }
             _host.SetFont(Font);   // R-101: 作り直した直後は既定のフォントなので、毎回当てる
             ApplyRequestedFolder();

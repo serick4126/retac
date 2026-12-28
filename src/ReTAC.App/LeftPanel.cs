@@ -26,19 +26,10 @@ public sealed class LeftPanel : UserControl
     public LeftPanel()
     {
         Dock = DockStyle.Fill;
-        var menu = new ContextMenuStrip();
-        foreach (var (kind, label, _) in Views)
-        {
-            var item = new ToolStripMenuItem(label) { Tag = kind };
-            item.Click += (_, _) => ViewRequested?.Invoke(this, kind);
-            menu.Items.Add(item);
-            _items[kind] = item;
-        }
-        _selector.ContextMenuStrip = menu;
+        RebuildSelectorMenu();
         _selector.Click += (_, _) =>
         {
-            // R-66-5: 前に開いたときに下で止めた大きさのままだと、拡大率が変わった後に文字だけが大きくなって切れる
-            foreach (ToolStripItem item in menu.Items) item.AutoSize = true;
+            var menu = _selector.ContextMenuStrip!;
             // 欄のどこを押しても開くので、選択肢も欄と同じ幅にして、どこでも選べるようにする
             menu.MinimumSize = new Size(_selector.Width, 0);
             menu.Show(_selector, new Point(0, _selector.Height));
@@ -57,6 +48,25 @@ public sealed class LeftPanel : UserControl
         Controls.Add(_selector);
         UpdateSelector();
         UpdateSelectorHeight();
+    }
+
+    /// <summary>
+    /// R-66-5: 選択欄のメニューを作り直す。開いたことのあるメニューは、文字も、開いたときに止めた行の大きさも、前の拡大率のまま持ち続ける。
+    /// キーの表記は消えるので、続けて SetKeyMap を呼ぶ。
+    /// </summary>
+    internal void RebuildSelectorMenu()
+    {
+        var menu = new ContextMenuStrip();
+        foreach (var (kind, label, _) in Views)
+        {
+            var item = new ToolStripMenuItem(label) { Tag = kind };
+            item.Click += (_, _) => ViewRequested?.Invoke(this, kind);
+            menu.Items.Add(item);
+            _items[kind] = item;
+        }
+        var old = _selector.ContextMenuStrip;
+        _selector.ContextMenuStrip = menu;
+        old?.Dispose();
     }
 
     public static CommandId CommandOf(LeftPanelViewKind kind) => Views.Single(view => view.Kind == kind).Command;
@@ -92,6 +102,7 @@ public sealed class LeftPanel : UserControl
         _content.Controls.Clear();
         view.Dock = DockStyle.Fill;
         _content.Controls.Add(view);
+        (view as DriveTreeView)?.MatchDpi();
         ViewKind = kind;
         UpdateSelector();
     }
