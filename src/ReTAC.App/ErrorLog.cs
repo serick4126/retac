@@ -7,6 +7,7 @@ namespace ReTAC.App;
 /// R-126: 想定外の例外の詳細を、設定ファイルと同じフォルダの retac.error.log に追記する。
 /// 公開後に「落ちた」「おかしなメッセージが出た」と報告を受けたときの手がかりにする。
 /// 書くのは日時・経路・版・OS と、例外の ToString()（種類・メッセージ・スタック・内側の例外）。ファイルの中身は書かない。
+/// ReTAC の外（IME など）で投げられた例外には、投げた DLL・呼び出しの経路・直前の入力ダイアログを添える（<see cref="NativeFault"/>）。
 /// <b>同期で書き切る</b>: 画面以外のスレッドの例外では、ここから戻るとプロセスが終わる。
 /// 書けなくても例外を出さない（記録の失敗で本来の処理を止めない）。
 /// </summary>
@@ -103,7 +104,7 @@ internal static class ErrorLog
         var nl = Environment.NewLine;
         return $"==== {now:yyyy-MM-dd HH:mm:ss} {source}{nl}"
              + $"ReTAC {Application.ProductVersion} / {Environment.OSVersion} / .NET {Environment.Version}{nl}"
-             + $"{exception}{nl}{nl}";
+             + $"{exception}{nl}{NativeFault.Describe(exception)}{nl}";
     }
 
     /// <summary>画面に出す文。今までどおり例外のメッセージ 1 行で、記録できたときだけ場所を 1 行添える（無いファイルを案内しない）。</summary>

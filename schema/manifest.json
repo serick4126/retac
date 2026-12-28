@@ -7524,7 +7524,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 114
+        "line": 115
       }
     ],
     "B-04": [
@@ -9596,7 +9596,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 93
+        "line": 94
       },
       {
         "file": "src/ReTAC.App/Rendering/Theme.cs",
@@ -9722,7 +9722,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 95
+        "line": 96
       },
       {
         "file": "src/ReTAC.App/Rendering/Theme.cs",
@@ -11720,11 +11720,15 @@
       },
       {
         "file": "src/ReTAC.App/ErrorLog.cs",
-        "line": 85
+        "line": 86
       },
       {
         "file": "src/ReTAC.App/FolderExpansion.cs",
         "line": 34
+      },
+      {
+        "file": "src/ReTAC.App/ImeBlock.cs",
+        "line": 46
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -11735,24 +11739,32 @@
         "line": 3348
       },
       {
+        "file": "src/ReTAC.App/NativeFault.cs",
+        "line": 9
+      },
+      {
         "file": "src/ReTAC.App/Program.cs",
         "line": 33
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 38
+        "line": 34
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 44
+        "line": 39
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 49
+        "line": 45
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 129
+        "line": 50
+      },
+      {
+        "file": "src/ReTAC.App/Program.cs",
+        "line": 130
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
@@ -12630,11 +12642,11 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 62
+        "line": 63
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 118
+        "line": 119
       },
       {
         "file": "src/ReTAC.App/SingleInstance.cs",
@@ -12730,11 +12742,11 @@
       },
       {
         "file": "src/ReTAC.App/ImeBlock.cs",
-        "line": 57
+        "line": 64
       },
       {
         "file": "src/ReTAC.App/ImeBlock.cs",
-        "line": 74
+        "line": 90
       },
       {
         "file": "src/ReTAC.App/PathInputDialog.cs",
@@ -13510,7 +13522,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 189
+        "line": 190
       }
     ],
     "R-26-2": [
@@ -13520,15 +13532,15 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 58
+        "line": 59
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 178
+        "line": 179
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 189
+        "line": 190
       },
       {
         "file": "src/ReTAC.App/StartupPathProbe.cs",
@@ -13936,7 +13948,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 104
+        "line": 105
       }
     ],
     "R-40-7": [
@@ -14526,11 +14538,11 @@
       },
       {
         "file": "src/ReTAC.App/ErrorLog.cs",
-        "line": 30
+        "line": 31
       },
       {
         "file": "src/ReTAC.App/ErrorLog.cs",
-        "line": 46
+        "line": 47
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
@@ -16976,7 +16988,7 @@
       },
       {
         "file": "src/ReTAC.App/Program.cs",
-        "line": 129
+        "line": 130
       },
       {
         "file": "src/ReTAC.App/ToolLauncher.cs",

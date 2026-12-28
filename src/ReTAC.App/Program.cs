@@ -30,6 +30,7 @@ internal static class Program
         // UI スレッドの未処理例外になる。6 章の方針どおり、提示して動き続ける（V-03）
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ShowUnexpected(null, e.Exception);
+        NativeFault.Attach();   // R-126: ReTAC の外で投げられた例外の、投げた DLL を記録に残す
         // R-126: 画面以外のスレッドの例外は止められない（このあとプロセスが終わる）。終わる前に、同期で記録を書き切る
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

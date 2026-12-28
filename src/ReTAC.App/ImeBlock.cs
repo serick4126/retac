@@ -41,11 +41,18 @@ internal static class ImeBlock
         {
             context = ImmCreateContext();
             Associate(dialog);
+            NativeFault.Note($"{dialog.GetType().Name} 開いた");
         };
+        // R-126: 未確定の文字は有無だけを覚える（文字は読まない）
+        bool Composing() => context != IntPtr.Zero && ImmGetCompositionString(context, GCS_COMPSTR, IntPtr.Zero, 0) > 0;
+        bool composing = false, closed = false;
         var carry = new CarryOver();
         dialog.HandleDestroyed += (_, _) =>
         {
             carry.HandleDestroyed();
+            // 閉じる処理を通らずに壊れるのは、例外が ShowDialog を突き抜けたとき
+            if (!closed && !dialog.RecreatingHandle)
+                NativeFault.Note($"{dialog.GetType().Name} 閉じる処理を通らずに破棄（未確定の文字{(Composing() ? "あり" : "なし")}）");
             if (context == IntPtr.Zero) return;
             ImmAssociateContextEx(dialog.Handle, IntPtr.Zero, IACE_CHILDREN | IACE_DEFAULT);
             ImmDestroyContext(context);
@@ -63,8 +70,17 @@ internal static class ImeBlock
         };
         // ダイアログがアクティブでなくなると WinForms が IME の状態を戻すので、戻される前に覚える
         dialog.Deactivate += (_, _) => carry.Deactivated(Tsf.Read());
-        dialog.FormClosing += (_, _) => carry.Closing(dialog.ContainsFocus, Tsf.Read());
-        dialog.FormClosed += (_, _) => carry.Closed();
+        dialog.FormClosing += (_, _) =>
+        {
+            composing = Composing();
+            carry.Closing(dialog.ContainsFocus, Tsf.Read());
+        };
+        dialog.FormClosed += (_, _) =>
+        {
+            carry.Closed();
+            closed = true;
+            NativeFault.Note($"{dialog.GetType().Name} 閉じた {dialog.DialogResult}（未確定の文字{(composing ? "あり" : "なし")}）");
+        };
     }
 
     /// <summary>直前にアクティブでなくなったダイアログの IME の状態。まだ無ければ null（IME に任せる）。UI スレッドごと。</summary>
@@ -226,7 +242,7 @@ internal static class ImeBlock
         }
     }
 
-    private const uint IACE_CHILDREN = 0x1, IACE_DEFAULT = 0x10;
+    private const uint IACE_CHILDREN = 0x1, IACE_DEFAULT = 0x10, GCS_COMPSTR = 0x8;
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("imm32.dll")]
@@ -243,4 +259,8 @@ internal static class ImeBlock
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("imm32.dll")]
     private static extern bool ImmDestroyContext(IntPtr context);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("imm32.dll", EntryPoint = "ImmGetCompositionStringW")]
+    private static extern int ImmGetCompositionString(IntPtr context, uint index, IntPtr buffer, uint length);
 }
