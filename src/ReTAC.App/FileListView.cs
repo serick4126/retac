@@ -93,6 +93,7 @@ public sealed class FileListView : Control
         base.OnHandleCreated(e);
         // R-143 / B-04: ImeMode だけでは効かない（理由は ImeBlock）。ハンドル再生成のたびに掛け直す
         ImeBlock.Detach(this);
+        if (_fontDpi != DeviceDpi) ApplyDpi();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
         UpdateImageQueue();   // R-117: ハンドルができたので、ここから背景の取得を始められる
     }
 
@@ -465,6 +466,9 @@ public sealed class FileListView : Control
     private int ViewportWidth => Math.Max(0, ClientSize.Width - (_layout.ScrollBars.Vertical ? _vScrollBar.Width : 0));
     private int ViewportHeight => Math.Max(0, ClientSize.Height - _layout.HeaderHeight - (_layout.ScrollBars.Horizontal ? _hScrollBar.Height : 0));
 
+    /// <summary>フォント・計測面・アイコンを作ったときの DPI。</summary>
+    private int _fontDpi;
+
     private void RebuildFontResources()
     {
         _content = null;   // フォント・dpi が変わると幅が変わる
@@ -474,7 +478,8 @@ public sealed class FileListView : Control
         _icons?.Dispose();
         _bigIcons?.Dispose();
         _bigIcons = null;
-        _font = new Font(_theme.FontFamily, _theme.FontSize);
+        _fontDpi = DeviceDpi;
+        _font = DpiFont.Create(_theme.FontFamily, _theme.FontSize, _fontDpi);   // R-66-5
         _measure = new TextMeasure(_font, DeviceDpi);
         _icons = NewIcons(Scaled(16));
     }
@@ -2018,6 +2023,11 @@ public sealed class FileListView : Control
     protected override void OnDpiChangedAfterParent(EventArgs e)
     {
         base.OnDpiChangedAfterParent(e);
+        ApplyDpi();
+    }
+
+    private void ApplyDpi()
+    {
         RebuildFontResources();   // フォント・計測面・アイコンを新しい DPI で作り直す
         RecomputeLayout();        // R-66-3: 行高・列幅・拡張子の位置を再計算する
         EnsureCursorVisible();
