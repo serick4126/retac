@@ -15,8 +15,12 @@ namespace ReTAC.App;
 /// </summary>
 public sealed class BookmarkBar : ToolStrip
 {
+    /// <summary>起動時の DPI。窓ができる前の DeviceDpi がこれで、新しく作った項目もこの値で始まる。</summary>
+    private readonly int _startDpi;
+
     public BookmarkBar()
     {
+        _startDpi = DeviceDpi;
         Dock = DockStyle.Top;
         GripStyle = ToolStripGripStyle.Hidden;
         CanOverflow = true;
@@ -78,8 +82,6 @@ public sealed class BookmarkBar : ToolStrip
         _items = items;
         SuspendLayout();
         BookmarkItems.Clear(Items);
-        var size = 16 * DeviceDpi / 96;
-        ImageScalingSize = new Size(size, size);   // 拡大縮小でぼやけないよう、取ったアイコンの大きさに合わせる
         if (bar.Count == 0)
         {
             // R-89: 空のときの案内。押しても何も起きない
@@ -91,6 +93,15 @@ public sealed class BookmarkBar : ToolStrip
         {
             Items.AddRange(items.BarItems(bar, style));
         }
+        // R-66-5: 窓ができた後に足した項目には今の DPI が伝わらず、余白と矢印が起動時の大きさになる（同じ値なら何も起きない）
+        RescaleConstantsForDpi(_startDpi, DeviceDpi);
+        var size = 16 * DeviceDpi / 96;
+        ImageScalingSize = new Size(size, size);   // 拡大縮小でぼやけないよう、取ったアイコンの大きさに合わせる
+        // 隣のボタンとの間を左右 1px ずつ空ける（並ぶと 2px。詰まって見えるという実機指摘）。上下は既定の 1・2px で、
+        // 項目の Margin から読むと起動時の DPI の値が返る
+        if (bar.Count > 0)
+            foreach (ToolStripItem item in Items)
+                item.Margin = new Padding(1, LogicalToDeviceUnits(1), 1, LogicalToDeviceUnits(2));
         ResumeLayout();
     }
 }

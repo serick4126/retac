@@ -8500,7 +8500,7 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 226
+        "line": 224
       },
       {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
@@ -9398,11 +9398,11 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkBar.cs",
-        "line": 29
+        "line": 33
       },
       {
         "file": "src/ReTAC.App/BookmarkBar.cs",
-        "line": 49
+        "line": 53
       },
       {
         "file": "src/ReTAC.App/BookmarkDropZone.cs",
@@ -9446,15 +9446,15 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 96
+        "line": 94
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 104
+        "line": 102
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 187
+        "line": 185
       },
       {
         "file": "src/ReTAC.App/FolderExpansion.cs",
@@ -12384,7 +12384,7 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 127
+        "line": 125
       },
       {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
@@ -12438,7 +12438,7 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 305
+        "line": 303
       },
       {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
@@ -12452,23 +12452,23 @@
     "R-140-2": [
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 110
+        "line": 108
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 164
+        "line": 162
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 168
+        "line": 166
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 176
+        "line": 174
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 297
+        "line": 295
       },
       {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
@@ -13130,15 +13130,15 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 121
+        "line": 119
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 163
+        "line": 161
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 345
+        "line": 343
       },
       {
         "file": "src/ReTAC.App/BookmarkPath.cs",
@@ -14945,6 +14945,10 @@
         "line": 678
       },
       {
+        "file": "src/ReTAC.App/BookmarkBar.cs",
+        "line": 96
+      },
+      {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
         "line": 83
       },
@@ -15027,6 +15031,10 @@
       {
         "file": "src/ReTAC.App/SettingsDialog.cs",
         "line": 108
+      },
+      {
+        "file": "src/ReTAC.App/SettingsDialog.cs",
+        "line": 201
       },
       {
         "file": "src/ReTAC.App/StatusBar.cs",
@@ -15668,7 +15676,7 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 201
+        "line": 199
       },
       {
         "file": "src/ReTAC.App/FolderExpansion.cs",
@@ -15718,11 +15726,11 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkBar.cs",
-        "line": 67
+        "line": 71
       },
       {
         "file": "src/ReTAC.App/BookmarkBar.cs",
-        "line": 85
+        "line": 87
       },
       {
         "file": "src/ReTAC.App/BookmarkDialog.cs",
@@ -15766,19 +15774,19 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 115
+        "line": 113
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 151
+        "line": 149
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 158
+        "line": 156
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 194
+        "line": 192
       },
       {
         "file": "src/ReTAC.App/BookmarkTreeView.cs",
@@ -16000,7 +16008,7 @@
       },
       {
         "file": "src/ReTAC.App/BookmarkItems.cs",
-        "line": 128
+        "line": 126
       },
       {
         "file": "src/ReTAC.App/DoubleClickRule.cs",

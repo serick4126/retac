@@ -544,6 +544,98 @@ public class DpiChangeTests
         });
     });
 
+    /// <summary>
+    /// 拡大率 1.5 倍で起動した後の画面。ページは表示するまで窓ができず、起動時の拡大率の大きさのままなので、
+    /// 利用者と同じように 1 ページずつ表示して、今の拡大率で起動し直したときの配置と比べる。
+    /// </summary>
+    [Fact]
+    public void 大きい拡大率で起動した後に開いた設定画面のどのページも起動し直したときと同じ配置になる() => RunPerMonitor(() =>
+    {
+        var debugFailure = "";
+        List<(string Name, Rectangle Bounds)> Pages(int startedAt)
+        {
+            var result = new List<(string, Rectangle)>();
+            StartedAt(startedAt, () =>
+            {
+                var settings = new AppSettings();
+                using var dialog = new SettingsDialog(SettingsDraft.From(settings, settings.ToKeyMap(), Theme.Default, new QuickAccessList(_ => null)),
+                    SettingsPage.Environment, @"C:\", _ => true) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000) };
+                // 開発用ビルドの確認（枠からのはみ出し）が失敗すると、WinForms がエラーの窓を出して止まるので、横取りする
+                void Catch(object? sender, ThreadExceptionEventArgs e) => debugFailure = e.Exception.Message;
+                Application.ThreadException += Catch;
+                try
+                {
+                    dialog.Show();
+                    for (var i = 0; i < 7; i++)
+                    {
+                        Application.DoEvents();
+                        Collect(dialog, $"{dialog.SelectedPage}");
+                        // ファイル表示のページは、中でさらに切り替わる
+                        if (dialog.SelectedPage == SettingsPage.FileView && Find<FileViewPage>(dialog)!.Controls.OfType<ListBox>().First() is var modes)
+                            for (var mode = 0; mode < modes.Items.Count; mode++)
+                            {
+                                modes.SelectedIndex = mode;
+                                Application.DoEvents();
+                                Collect(dialog, $"{dialog.SelectedPage}{mode}");
+                            }
+                        dialog.TryHandleCmdKey(System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Tab);
+                    }
+                }
+                finally { Application.ThreadException -= Catch; }
+            });
+            return result;
+
+            void Collect(Control parent, string path)
+            {
+                foreach (var (child, n) in parent.Controls.Cast<Control>().Select((c, n) => (c, n)).Where(x => x.c.Visible))
+                {
+                    // 差し替えた起動時の拡大率は、文字の実寸には効かない。大きさが文字で決まる部品は比べない
+                    if (child is UserControl or Panel or Button or ListBox or ListView) result.Add(($"{path}/{child.GetType().Name}{n}", child.Bounds));
+                    Collect(child, $"{path}/{child.GetType().Name}{n}");
+                }
+            }
+        }
+        using var screen = Host();
+        var expected = Pages(screen.DeviceDpi);
+        Assert.Equal("", debugFailure);
+        var actual = Pages(screen.DeviceDpi * 3 / 2);
+        Assert.Equal(expected.Select(x => x.Name), actual.Select(x => x.Name));
+        // 拡大して縮めると端数の丸めで少しずれる
+        static bool Near(Rectangle a, Rectangle b) =>
+            Math.Abs(a.X - b.X) <= 3 && Math.Abs(a.Y - b.Y) <= 3 && Math.Abs(a.Width - b.Width) <= 3 && Math.Abs(a.Height - b.Height) <= 3;
+        var moved = expected.Zip(actual).Where(x => !Near(x.First.Bounds, x.Second.Bounds)).Select(x => $"{x.First.Name}: {x.First.Bounds} → {x.Second.Bounds}").ToList();
+        Assert.True(moved.Count == 0 && debugFailure == "", string.Join(Environment.NewLine, moved.Prepend("[" + debugFailure + "]")));
+    });
+
+    /// <summary>項目の大きさの下限と余白は起動時の拡大率で決まる。開いたままのバーには、その後の拡大率が伝わらない。</summary>
+    [Fact]
+    public void ブックマークバーの項目の幅は今の拡大率で起動し直したときと同じになる() => RunPerMonitor(() =>
+    {
+        using var screen = Host();
+        var dpi = screen.DeviceDpi;
+        (int Width, Padding Margin) IconItem(int startedAt, params int[] changes)
+        {
+            (int, Padding) result = default;
+            StartedAt(startedAt, () =>
+            {
+                using var form = Main();
+                typeof(MainForm).GetMethod("OnLoad", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [EventArgs.Empty]);
+                foreach (var next in changes) { ChangeDpi(form, next); Application.DoEvents(); }
+                var bar = Find<BookmarkBar>(form)!;
+                bar.Rebuild([new Bookmark("まとめ", BookmarkKind.Group) { Children = [] }], BookmarkBarStyle.IconOnly, Items(out _));
+                bar.PerformLayout();
+                result = (bar.Items[0].Width, bar.Items[0].Margin);
+            });
+            return result;
+        }
+        var expected = IconItem(dpi);
+        Assert.Equal(expected, IconItem(dpi * 3 / 2));
+        Assert.Equal(expected, IconItem(dpi * 3 / 2, dpi * 3 / 2, dpi));
+        var large = IconItem(dpi, dpi * 3 / 2);
+        Assert.Equal(large, IconItem(dpi * 3 / 2, dpi * 3 / 2));
+        Assert.InRange((double)large.Width / expected.Width, 1.4, 1.6);
+    });
+
     [Fact]
     public void 一覧の列幅は窓ができたときも開いたまま変わったときも合わせる() => RunPerMonitor(() => StartedAt(192, () =>
     {

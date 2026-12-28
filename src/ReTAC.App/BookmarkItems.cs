@@ -91,8 +91,6 @@ public sealed class BookmarkItems(IBookmarkHost host, Control invoker)
                 BookmarkBarStyle.IconOnly => ToolStripItemDisplayStyle.Image,
                 _ => ToolStripItemDisplayStyle.ImageAndText,
             };
-            // 隣のボタンとの間を左右 1px ずつ空ける（並ぶと 2px。詰まって見えるという実機指摘）
-            item.Margin = new Padding(item.Margin.Left + 1, item.Margin.Top, item.Margin.Right + 1, item.Margin.Bottom);
             // R-107: バーのボタン自身の ←/→（ボタン間の移動）は標準のまま。開くドロップダウンの中身が 1 段目
             return Configure(item, b, childLevel: 1);
         }).ToArray();

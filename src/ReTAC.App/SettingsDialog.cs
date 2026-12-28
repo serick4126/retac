@@ -198,6 +198,7 @@ public sealed class SettingsDialog : Form
     {
         foreach (var page in _pages.Values)
         {
+            if (page.DeviceDpi != DeviceDpi) continue;   // R-66-5: まだ表示していないものは起動時の大きさのまま。表示したときに直る
             if (page.Left < 0 || page.Top < 0 || page.Right > ClientSize.Width || page.Bottom > ClientSize.Height)
                 System.Diagnostics.Debug.Fail($"{page.GetType().Name} が設定画面の枠からはみ出しています。");
             CheckChildrenWithin(page);
@@ -208,6 +209,7 @@ public sealed class SettingsDialog : Form
     {
         foreach (Control child in parent.Controls)
         {
+            if (child.DeviceDpi != parent.DeviceDpi) continue;   // 上と同じ
             if (child.Left < 0 || child.Top < 0 || child.Right > parent.ClientSize.Width || child.Bottom > parent.ClientSize.Height)
                 System.Diagnostics.Debug.Fail($"{parent.GetType().Name} の中の {child.GetType().Name} がはみ出しています。");
             CheckChildrenWithin(child);
