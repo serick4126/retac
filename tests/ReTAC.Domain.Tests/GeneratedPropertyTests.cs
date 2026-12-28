@@ -171,10 +171,12 @@ public class GeneratedPropertyTests
                 var next = $@"C:\{rng.Next(5)}";
                 history.Visit(now, next);
                 now = next;
-                if (history.Back(now) is { } back)
+                if (history.Step(-1, now) is { } back)
                 {
-                    Assert.Equal(now, history.Forward(back));
-                    if (rng.Next(3) == 0) now = history.Back(now)!;
+                    history.Arrive(now);
+                    Assert.Equal(now, history.Step(1, back));
+                    history.Arrive(back);
+                    if (rng.Next(3) == 0) { var from = now; now = history.Step(-1, from)!; history.Arrive(from); }
                 }
             }
         }

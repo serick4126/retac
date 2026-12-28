@@ -700,8 +700,8 @@ public sealed class MainForm : Form, IBookmarkHost
         CommandId.Refresh => Reload(),
         CommandId.QuickAccessSettings => ShowSettings(SettingsPage.QuickAccess),
         CommandId.QuickAccessAdd => AddCurrentToQuickAccess(),
-        CommandId.GoBack => GoHistory(_history.Back(_currentFolder), record: false),
-        CommandId.GoForward => GoHistory(_history.Forward(_currentFolder), record: false),
+        CommandId.GoBack => GoHistory(_history.Step(-1, _currentFolder), record: false),
+        CommandId.GoForward => GoHistory(_history.Step(1, _currentFolder), record: false),
         CommandId.IncrementalSearch => OpenIncrementalSearch(),
         CommandId.Undo => UndoLast(),
         _ => false,
@@ -3115,6 +3115,7 @@ public sealed class MainForm : Form, IBookmarkHost
     /// <summary>開く前に終わった利用者の移動。待っている間に頼まれた再表示があれば行う。</summary>
     private void EndMove(int ticket)
     {
+        if (_nav.IsCurrent(ticket)) _history.Abandon();
         if (_nav.End(ticket, opened: false) && !IsDisposed) Reload();
     }
 
@@ -3329,6 +3330,7 @@ public sealed class MainForm : Form, IBookmarkHost
     private async Task GoHistoryAsync(string folder, bool record)
     {
         var ticket = _nav.BeginMove();
+        if (record) _history.Abandon();   // 一覧から選んだのは別の移動。F8・F9 の分は使わない
         var handedOver = false;
         try
         {
@@ -3344,7 +3346,8 @@ public sealed class MainForm : Form, IBookmarkHost
             if (!await exists)
             {
                 // 存在しないフォルダは履歴から外す
-                _history.Forget(folder);
+                if (record) _history.Forget(folder);
+                else _history.ForgetTarget();   // F8・F9 は前後の並びからも外す
                 MessageBox.Show(this, $"{folder} は見つかりません。履歴から削除しました。",
                     "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -3379,6 +3382,7 @@ public sealed class MainForm : Form, IBookmarkHost
     private async Task OpenLastFolderOnAsync(string root)
     {
         var ticket = _nav.BeginMove();
+        _history.Abandon();
         var handedOver = false;
         try
         {
@@ -3445,6 +3449,7 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         // R-7: 遅いドライブの列挙が終わる前に次の要求が来ることがある。
         // 古い方の結果を反映すると、表示とカレントフォルダ・監視先が食い違う。番号が無ければ利用者の移動
+        if (ticket is null) _history.Abandon();
         var number = ticket ?? _nav.BeginMove();
         var opened = false;
         try
@@ -3454,6 +3459,7 @@ public sealed class MainForm : Form, IBookmarkHost
         }
         finally
         {
+            if (!opened && _nav.IsCurrent(number)) _history.Abandon();
             if (_nav.End(number, opened) && !IsDisposed) Reload();
         }
     }
@@ -3527,6 +3533,7 @@ public sealed class MainForm : Form, IBookmarkHost
         // N-02: 移動の履歴とコピー先の履歴は共通のひとつ
         var previous = _currentFolder;
         if (record) _history.Visit(_currentFolder.Length > 0 ? _currentFolder : null, folder);
+        else if (_currentFolder.Length > 0) _history.Arrive(_currentFolder);   // F8・F9 の移動が済んだ（再表示では何も起きない）
         _currentFolder = folder;
         Text = $"{folder} - ReTAC";   // X-02: 表示ワイルドカードは持たない
         _addressBar.ShowFolder(folder);
