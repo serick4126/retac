@@ -67,6 +67,14 @@ public class NavigationGateTests
     }
 
     [Fact]
+    public void 同じフォルダの再表示では監視を付け直さない()
+    {
+        Assert.False(NavigationGate.NeedsNewWatcher(@"C:\a", @"C:\A\"));
+        Assert.True(NavigationGate.NeedsNewWatcher(@"C:\a", @"C:\b"));
+        Assert.True(NavigationGate.NeedsNewWatcher(null, @"C:\a"));   // 監視が無い（止めた・壊れた・作れなかった）
+    }
+
+    [Fact]
     public void 移動が開けたら覚えた再表示は捨てる()
     {
         var move = _gate.BeginMove();

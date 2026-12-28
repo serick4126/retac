@@ -7652,7 +7652,7 @@
     "B-09": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3506
+        "line": 3510
       },
       {
         "file": "src/ReTAC.Domain/Selection/CursorRestore.cs",
@@ -7972,15 +7972,15 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3124
+        "line": 3125
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3157
+        "line": 3158
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3219
+        "line": 3220
       }
     ],
     "F-01": [
@@ -8490,7 +8490,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3533
+        "line": 3537
       },
       {
         "file": "src/ReTAC.App/PathInputDialog.cs",
@@ -8558,23 +8558,23 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3337
+        "line": 3338
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3392
+        "line": 3393
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3481
+        "line": 3483
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3583
+        "line": 3587
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3638
+        "line": 3653
       },
       {
         "file": "src/ReTAC.App/PromptSettingsDialog.cs",
@@ -8656,7 +8656,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3232
+        "line": 3233
       },
       {
         "file": "src/ReTAC.App/NumberedPopup.cs",
@@ -8686,7 +8686,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3124
+        "line": 3125
       },
       {
         "file": "src/ReTAC.App/PathInputDialog.cs",
@@ -9322,7 +9322,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3250
+        "line": 3251
       },
       {
         "file": "src/ReTAC.App/MenuBar.cs",
@@ -9360,7 +9360,7 @@
     "R-105": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3205
+        "line": 3206
       },
       {
         "file": "src/ReTAC.App/MenuBar.cs",
@@ -9838,7 +9838,7 @@
     "R-109-1": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3165
+        "line": 3166
       },
       {
         "file": "src/ReTAC.App/MenuBar.cs",
@@ -10196,7 +10196,7 @@
     "R-11-4": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3566
+        "line": 3570
       },
       {
         "file": "src/ReTAC.Domain/Selection/ListState.cs",
@@ -10838,7 +10838,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3604
+        "line": 3612
       },
       {
         "file": "src/ReTAC.App/Rendering/DetailsCells.cs",
@@ -11584,11 +11584,11 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3442
+        "line": 3443
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3513
+        "line": 3517
       },
       {
         "file": "src/ReTAC.Domain/Listing/IFileViewLayout.cs",
@@ -11786,7 +11786,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3478
+        "line": 3480
       },
       {
         "file": "src/ReTAC.App/NativeFault.cs",
@@ -12896,11 +12896,11 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3191
+        "line": 3192
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3198
+        "line": 3199
       },
       {
         "file": "src/ReTAC.App/MenuBar.cs",
@@ -13272,7 +13272,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3278
+        "line": 3279
       },
       {
         "file": "src/ReTAC.App/PathField.cs",
@@ -13492,11 +13492,15 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3476
+        "line": 3478
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3642
+        "line": 3639
+      },
+      {
+        "file": "src/ReTAC.App/MainForm.cs",
+        "line": 3657
       },
       {
         "file": "src/ReTAC.App/OwnerModal.cs",
@@ -13509,6 +13513,10 @@
       {
         "file": "src/ReTAC.App/ToolLauncher.cs",
         "line": 26
+      },
+      {
+        "file": "src/ReTAC.Domain/Navigation/NavigationGate.cs",
+        "line": 36
       },
       {
         "file": "src/ReTAC.Domain/Tools/ExternalToolQueue.cs",
@@ -13634,11 +13642,11 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3394
+        "line": 3395
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3471
+        "line": 3473
       }
     ],
     "R-32-2": [
@@ -13706,7 +13714,7 @@
     "R-33": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3429
+        "line": 3430
       }
     ],
     "R-33-2": [
@@ -13716,7 +13724,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3546
+        "line": 3550
       }
     ],
     "R-34": [
@@ -13894,7 +13902,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3423
+        "line": 3424
       },
       {
         "file": "src/ReTAC.Domain/Keys/FixedKeys.cs",
@@ -13932,7 +13940,7 @@
     "R-39-4": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3361
+        "line": 3362
       }
     ],
     "R-40": [
@@ -14304,7 +14312,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3149
+        "line": 3150
       },
       {
         "file": "src/ReTAC.App/PathInputDialog.cs",
@@ -14748,7 +14756,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3146
+        "line": 3147
       },
       {
         "file": "src/ReTAC.App/PathInputDialog.cs",
@@ -15123,6 +15131,14 @@
       {
         "file": "src/ReTAC.App/MainForm.cs",
         "line": 34
+      },
+      {
+        "file": "src/ReTAC.App/MainForm.cs",
+        "line": 3639
+      },
+      {
+        "file": "src/ReTAC.Domain/Navigation/NavigationGate.cs",
+        "line": 36
       }
     ],
     "R-68": [
@@ -15182,23 +15198,23 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3345
+        "line": 3346
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3396
+        "line": 3397
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3405
+        "line": 3406
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3450
+        "line": 3451
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3501
+        "line": 3503
       },
       {
         "file": "src/ReTAC.Domain/Navigation/NavigationGate.cs",
@@ -15208,7 +15224,7 @@
     "R-70": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3506
+        "line": 3510
       },
       {
         "file": "src/ReTAC.Domain/Selection/CursorRestore.cs",
@@ -15440,7 +15456,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3555
+        "line": 3559
       },
       {
         "file": "src/ReTAC.App/Rendering/DragImageRenderer.cs",
@@ -15510,7 +15526,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3558
+        "line": 3562
       },
       {
         "file": "src/ReTAC.Domain/Commands/CommandId.cs",
@@ -15744,11 +15760,11 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3146
+        "line": 3147
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3157
+        "line": 3158
       },
       {
         "file": "src/ReTAC.App/PathRecall.cs",
@@ -16136,11 +16152,11 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3264
+        "line": 3265
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3272
+        "line": 3273
       },
       {
         "file": "src/ReTAC.App/PathRecall.cs",
@@ -16644,7 +16660,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3436
+        "line": 3437
       },
       {
         "file": "src/ReTAC.Shell/AssemblyInfo.cs",
@@ -16910,7 +16926,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3438
+        "line": 3439
       },
       {
         "file": "src/ReTAC.Shell/NameSpaceTreeHost.cs",
@@ -17246,7 +17262,7 @@
     "V-06": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3521
+        "line": 3525
       }
     ],
     "V-07": [
@@ -17356,7 +17372,7 @@
       },
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3318
+        "line": 3319
       }
     ],
     "V-14": [
@@ -17394,7 +17410,7 @@
     "X-02": [
       {
         "file": "src/ReTAC.App/MainForm.cs",
-        "line": 3538
+        "line": 3542
       }
     ],
     "X-03": [

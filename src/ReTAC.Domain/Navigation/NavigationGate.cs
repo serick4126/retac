@@ -32,6 +32,14 @@ public sealed class NavigationGate
 
     public bool IsCurrent(int ticket) => ticket == _current;
 
+    /// <summary>
+    /// R-23・R-67: 監視を付け直すか。同じフォルダの再表示で付け直すと、付くまでの間の変化を拾わず、
+    /// 付いた後の読み直しがまた付け直して止まらない。<paramref name="watchedFolder"/> は監視が無ければ null。
+    /// </summary>
+    public static bool NeedsNewWatcher(string? watchedFolder, string folder) =>
+        watchedFolder is null || !string.Equals(Path.TrimEndingDirectorySeparator(watchedFolder),
+            Path.TrimEndingDirectorySeparator(folder), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>番号の処理が終わった。古い番号なら何もしない。</summary>
     /// <returns>覚えた再表示を 1 回行う（移動が開けずに終わり、待っている間に頼まれていた）</returns>
     public bool End(int ticket, bool opened)

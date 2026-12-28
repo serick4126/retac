@@ -3060,7 +3060,7 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool Reload(string? cursorName = null, IReadOnlySet<string>? marks = null, bool revealCursor = false)
     {
         if (_currentFolder.Length == 0) return false;
-        _reloadArgs = (cursorName ?? _reloadArgs.Cursor, marks ?? _reloadArgs.Marks, revealCursor || _reloadArgs.Reveal);
+        _reloadArgs = (cursorName ?? _reloadArgs?.Cursor, marks ?? _reloadArgs?.Marks, revealCursor || _reloadArgs?.Reveal == true);
         // 利用者の移動の途中なら始めない。移動が開けずに終わったときに、覚えた引数で 1 回行う（R-7）
         if (_nav.BeginReload() is { } ticket) _ = ReloadAsync(ticket);
         return true;
@@ -3071,14 +3071,14 @@ public sealed class MainForm : Form, IBookmarkHost
 
     /// <summary>
     /// まだ画面に出していない再表示の引数（カーソルの名前・マーク・カーソルを見せるか）。後から来た引数なしの再表示では消さない
-    /// （名前を変えた直後の移動が開けなくても、新しい名前にカーソルを置く）。どれかの表示が出たら捨てる。
+    /// （名前を変えた直後の移動が開けなくても、新しい名前にカーソルを置く）。どれかの表示が出たら null に戻す。
     /// </summary>
-    private (string? Cursor, IReadOnlySet<string>? Marks, bool Reveal) _reloadArgs;
+    private (string? Cursor, IReadOnlySet<string>? Marks, bool Reveal)? _reloadArgs;
 
-    private async Task ReloadAsync(int ticket)
+    private async Task ReloadAsync(int ticket, bool onlyIfChanged = false)
     {
         var start = _currentFolder;
-        var (cursorName, marks, revealCursor) = _reloadArgs;
+        var (cursorName, marks, revealCursor) = _reloadArgs ?? default;
         var handedOver = false;
         try
         {
@@ -3106,7 +3106,8 @@ public sealed class MainForm : Form, IBookmarkHost
             // 遡った場合は消えたフォルダの名前に合わせ、マークは持ち越さない
             handedOver = true;
             await (foundName is null
-                ? OpenFolderAsync(found, record: false, keepCursor: true, revealCursor: revealCursor, ticket: ticket)
+                ? OpenFolderAsync(found, record: false, keepCursor: true, revealCursor: revealCursor, ticket: ticket,
+                                  onlyIfChanged: onlyIfChanged)
                 : OpenFolderAsync(found, foundName, record: false, restoreMarks: marks, ticket: ticket));
         }
         finally { if (!handedOver) _nav.End(ticket, opened: false); }
@@ -3445,7 +3446,7 @@ public sealed class MainForm : Form, IBookmarkHost
     public async Task OpenFolderAsync(string folder, string? selectName = null, bool record = true,
                                       IReadOnlySet<string>? restoreMarks = null, bool keepCursor = false,
                                       bool keepFocus = false, bool revealCursor = false, bool fromTree = false,
-                                      int? ticket = null)
+                                      int? ticket = null, bool onlyIfChanged = false)
     {
         // R-7: 遅いドライブの列挙が終わる前に次の要求が来ることがある。
         // 古い方の結果を反映すると、表示とカレントフォルダ・監視先が食い違う。番号が無ければ利用者の移動
@@ -3455,7 +3456,7 @@ public sealed class MainForm : Form, IBookmarkHost
         try
         {
             opened = await OpenTicketAsync(number, folder, selectName, record, restoreMarks,
-                                           keepCursor, keepFocus, revealCursor, fromTree);
+                                           keepCursor, keepFocus, revealCursor, fromTree, onlyIfChanged);
         }
         finally
         {
@@ -3466,7 +3467,8 @@ public sealed class MainForm : Form, IBookmarkHost
 
     /// <returns>画面に出したら true</returns>
     private async Task<bool> OpenTicketAsync(int ticket, string folder, string? selectName, bool record,
-        IReadOnlySet<string>? restoreMarks, bool keepCursor, bool keepFocus, bool revealCursor, bool fromTree)
+        IReadOnlySet<string>? restoreMarks, bool keepCursor, bool keepFocus, bool revealCursor, bool fromTree,
+        bool onlyIfChanged)
     {
         // ドライブの切り替えは、開けなければ移動しないことで分かる。エラーは出さない（R-32 の運用）
         var quiet = FolderEnumerator.IsDriveRoot(folder);
@@ -3499,6 +3501,8 @@ public sealed class MainForm : Form, IBookmarkHost
         }
 
         if (!_nav.IsCurrent(ticket)) return false;   // R-7: 待っている間に新しい要求が来た
+        // 監視が付いた後の読み直し。中身が同じで、ほかに頼まれた再表示も無ければ、画面には何もしない
+        if (onlyIfChanged && _reloadArgs is null && entries.SequenceEqual(_list.State.Entries)) return true;
 
         if (keepCursor)
         {
@@ -3513,7 +3517,7 @@ public sealed class MainForm : Form, IBookmarkHost
         // R-123: その場の再表示（keepCursor。自動更新・W・F5・ファイル操作のあと）では、見ている所を動かさない。
         // コマンドがカーソルを置く項目を決めた再表示（名前の変更・新規作成の直後）と、ソートの変更は、カーソルの項目を見せる
         Apply(folder, entries, selectName, record, restoreMarks, revealCursor: !keepCursor || revealCursor, fromTree);
-        _reloadArgs = default;   // 覚えた再表示は、この表示で済んだ
+        _reloadArgs = null;   // 覚えた再表示は、この表示で済んだ
 
         // その場の再表示（keepCursor）ではフォーカスに触らない。
         // 自動更新もこの経路を通るので、`L` でドライブバーへ移った直後に
@@ -3558,7 +3562,7 @@ public sealed class MainForm : Form, IBookmarkHost
         // R-80: 検索中の再表示は一致を求め直す。別のフォルダへ移ったら、元の位置は意味を失うので確定として閉じる
         if (sameFolder) _search.Rematch();
         else _search.Close(restore: false);
-        WatchCurrentFolder();
+        if (NavigationGate.NeedsNewWatcher(_watchedFolder, folder)) WatchCurrentFolder();
         var treeVisibility = new ShellTreeVisibility(_fileTypes.HiddenFiles, _fileTypes.SystemFiles);
         _driveTree.SyncCurrentFolder(folder, treeVisibility, resetExpansion: false, fromTree);
         _desktopTree.SyncCurrentFolder(folder, treeVisibility, resetExpansion: false, fromTree);
@@ -3588,8 +3592,12 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         StopWatching();
         var (folder, generation) = (_currentFolder, _watchGeneration);
+        _watchedFolder = folder;
         _ = StartWatchingAsync(folder, generation);
     }
+
+    /// <summary>監視が付いている・作りかけのフォルダ。無ければ null（次の表示で付け直す）。</summary>
+    private string? _watchedFolder;
 
     private async Task StartWatchingAsync(string folder, int generation)
     {
@@ -3609,7 +3617,7 @@ public sealed class MainForm : Form, IBookmarkHost
                 created.Deleted += OnWatcherEvent;
                 created.Renamed += OnWatcherEvent;
                 created.Changed += OnWatcherEvent;
-                created.Error += OnWatcherEvent;
+                created.Error += OnWatcherError;
                 created.EnableRaisingEvents = true;
                 return created;
             }
@@ -3620,16 +3628,23 @@ public sealed class MainForm : Form, IBookmarkHost
                 return null;
             }
         });
-        if (watcher is null) return;
+        if (watcher is null)
+        {
+            if (generation == _watchGeneration) _watchedFolder = null;   // 次の表示で付け直す
+            return;
+        }
         // 作っている間に別のフォルダへ移った・転送が始まった・窓が閉じた
         if (IsDisposed || generation != _watchGeneration) { DisposeWatcherInBackground(watcher); return; }
         _watcher = watcher;
+        // R-23・R-67: 付くまでの間の変化は通知されないので、1 回だけ読み直す
+        if (_nav.BeginReload() is { } ticket) _ = ReloadAsync(ticket, onlyIfChanged: true);
     }
 
     /// <summary>今の監視を外す。作りかけの監視も、届いたら捨てさせる。</summary>
     private void StopWatching()
     {
         _watchGeneration++;
+        _watchedFolder = null;
         if (_watcher is not { } old) return;
         _watcher = null;
         DisposeWatcherInBackground(old);
@@ -3642,10 +3657,16 @@ public sealed class MainForm : Form, IBookmarkHost
     /// 監視の通知（背景のスレッド）。R-23: 自動更新は UI スレッドで行う。外した後の監視から遅れて届いた通知は捨てる。
     /// SynchronizingObject を使わないのは、捨てる途中の監視の通知が、閉じた窓へ送られて例外になるため。
     /// </summary>
-    private void OnWatcherEvent(object? sender, EventArgs e)
+    private void OnWatcherEvent(object? sender, EventArgs e) => FromWatcher(sender, ScheduleAutoRefresh);
+
+    /// <summary>監視が壊れた（通知があふれた・切断した）。外してから自動更新を予約し、次の表示で付け直す。</summary>
+    private void OnWatcherError(object? sender, ErrorEventArgs e) =>
+        FromWatcher(sender, () => { StopWatching(); ScheduleAutoRefresh(); });
+
+    private void FromWatcher(object? sender, Action action)
     {
         if (IsDisposed || !IsHandleCreated) return;
-        try { BeginInvoke(() => { if (ReferenceEquals(sender, _watcher)) ScheduleAutoRefresh(); }); }
+        try { BeginInvoke(() => { if (ReferenceEquals(sender, _watcher)) action(); }); }
         catch (InvalidOperationException) { }   // 閉じる途中でハンドルが消えた
     }
 
