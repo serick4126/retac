@@ -168,6 +168,18 @@ public static class PromptAnswerRules
         JsonSerializer.Serialize(ForgetLast(a)) == JsonSerializer.Serialize(ForgetLast(b));
 
     /// <summary>
+    /// R-102-3: 設定画面の確定。画面で入力項目の定義（前回の値を含む）を変えていないツールは、今の定義を使う。
+    /// 画面を開いている間にツールを実行すると前回の値が変わるので、下書きで上書きすると消える。
+    /// </summary>
+    public static List<ExternalTool> KeepCurrentAnswers(IReadOnlyList<ExternalTool> baseline, IReadOnlyList<ExternalTool> draft,
+        IReadOnlyList<ExternalTool> current) =>
+        [.. draft.Select(tool => baseline.FirstOrDefault(t => t.Id == tool.Id) is { } opened
+            && current.FirstOrDefault(t => t.Id == tool.Id) is { } now
+            && JsonSerializer.Serialize(opened.Prompt) == JsonSerializer.Serialize(tool.Prompt)
+                ? tool with { Prompt = now.Prompt }
+                : tool)];
+
+    /// <summary>
     /// R-132: 外部ツールの一覧に前回の値を書き込む。今のそのツールの定義が、開いた定義（<paramref name="shown"/>）と
     /// 前回の値を除いて同じときだけ。入力の間に設定ダイアログで定義を直した・ツールを消したなら、古い定義の値で上書きしない。
     /// 同じインスタンスかでは判断しない: 同じツールを 2 つのウィンドウから開くと、先の OK で定義のインスタンスが替わり、後の OK が残らなくなる。

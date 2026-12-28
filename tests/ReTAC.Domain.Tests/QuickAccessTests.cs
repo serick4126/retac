@@ -307,6 +307,18 @@ public class QuickAccessTests
         Assert.Equal(-1, new QuickAccessList(SameEnv).IndexOf(b));
     }
 
+    private static List<QuickAccessEntry> Entries(string names) =>
+        [.. names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => new QuickAccessEntry(n, @"D:\" + n))];
+
+    [Theory]
+    [InlineData("a b", "a b", "a b c", "a b c")]     // 画面で変えていない: 今の値
+    [InlineData("a b", "b a", "a b c", "b a c")]     // 並べ替えと、別のウィンドウの追加
+    [InlineData("a b", "a b d", "b c", "b d c")]     // 画面で足した・別のウィンドウで消して足した
+    [InlineData("a b", "a", "a b", "a")]             // 画面で消した
+    [InlineData("a", "a b", "a b", "a b")]           // 両方で同じ項目を足しても重ねない
+    public void 開いた時の値と下書きと今の値を合わせる(string baseline, string draft, string current, string expected) =>
+        Assert.Equal(Entries(expected), QuickAccessList.Merge(Entries(baseline), Entries(draft), Entries(current)));
+
     [Fact]
     public void 読み込み_保存した文字が同じ重複は従来どおり後ろを落とす()
     {

@@ -69,6 +69,13 @@ public sealed class SettingsDraft
 
     public int NextExternalToolId { get; set; } = DefaultExternalTools.FirstFreeId;
 
+    /// <summary>
+    /// R-102-3: 開いた時点（確定した後は下書き）の値。画面の外から変えられるものを、確定のときに下書き・今の値と比べて合わせる。
+    /// </summary>
+    private IReadOnlyList<ExternalTool> _toolsBaseline = [];
+    private IReadOnlyList<QuickAccessEntry> _quickAccessBaseline = [];
+    private bool _fixMissingBaseline;
+
     /// <summary>この画面を開いてから <see cref="RemoveTool"/> で消したツールの ID。件数以外は今のところ使わない。</summary>
     public List<int> RemovedToolIds { get; } = [];
 
@@ -117,8 +124,19 @@ public sealed class SettingsDraft
         draft.QuickAccess.FixMissingAutomatically = quickAccess.FixMissingAutomatically;
         foreach (var entry in quickAccess.Items) draft.QuickAccess.AddLoaded(entry);
 
-        draft.FileViewsBaseline = settings.FileViews;
+        draft.TakeBaseline();
         return draft;
+    }
+
+    /// <summary>
+    /// 比べる基準を今の下書きにする。合わせた結果にすると、下書きに無い項目を「下書きで消した」と読んで、次の確定で消してしまう。
+    /// </summary>
+    private void TakeBaseline()
+    {
+        FileViewsBaseline = FileViews;
+        _toolsBaseline = [.. ExternalTools];
+        _quickAccessBaseline = [.. QuickAccess.Items];
+        _fixMissingBaseline = QuickAccess.FixMissingAutomatically;
     }
 
     /// <summary>
@@ -133,8 +151,9 @@ public sealed class SettingsDraft
         settings.KeepLastFolder = KeepLastFolder;
 
         // R-36: 全ウィンドウのメニューの作り直しは重いので、実際に変わったときだけ MainForm に伝える
-        var externalToolsChanged = !ExternalTools.SequenceEqual(settings.ExternalTools);
-        settings.ExternalTools = [.. ExternalTools];
+        var tools = PromptAnswerRules.KeepCurrentAnswers(_toolsBaseline, ExternalTools, settings.ExternalTools);
+        var externalToolsChanged = !tools.SequenceEqual(settings.ExternalTools);
+        settings.ExternalTools = tools;
         settings.NextExternalToolId = NextExternalToolId;
 
         settings.FromTheme(Theme);
@@ -162,8 +181,13 @@ public sealed class SettingsDraft
         BookmarkRules.DropUnknownTools(settings.Bookmarks, ExternalTools.Select(t => t.Id));
 
         quickAccess.ShowTitles = QuickAccess.ShowTitles;
-        quickAccess.FixMissingAutomatically = QuickAccess.FixMissingAutomatically;
-        quickAccess.ReplaceAll(QuickAccess.Items);   // INV-QUICKACCESS-SHARED: 実体は差し替えず中身だけ
+        // 「見つからない項目を自動で外す」はブックマークの整理からも変えられるので、画面で変えたときだけ書く
+        if (QuickAccess.FixMissingAutomatically != _fixMissingBaseline)
+            quickAccess.FixMissingAutomatically = QuickAccess.FixMissingAutomatically;
+        // INV-QUICKACCESS-SHARED: 実体は差し替えず中身だけ
+        quickAccess.ReplaceAll(QuickAccessList.Merge(_quickAccessBaseline, QuickAccess.Items, quickAccess.Items));
+        quickAccess.DropUnknownTools(ExternalTools.Select(t => t.Id));   // 別のウィンドウで足した、消したツールを指す登録
+        TakeBaseline();
 
         return new SettingsCommitResult(externalToolsChanged, keyBindingsChanged);
     }

@@ -2805,12 +2805,23 @@ public sealed class MainForm : Form, IBookmarkHost
     }
 
     /// <summary>統合した設定画面（R-102-2）。6 つの旧コマンドと、新しい「設定」「ファイルビューの設定」コマンドの共通の入口。</summary>
+    /// <summary>R-102-3: 設定画面は ReTAC 全体で 1 つ。2 つ開くと、後の確定が先の確定を消し、外部ツールの番号も重なる。</summary>
+    private static SettingsDialog? s_settings;
+
     private bool ShowSettings(SettingsPage page)
     {
+        if (s_settings is { Owner: { } owner })
+        {
+            if (owner.WindowState == FormWindowState.Minimized) owner.WindowState = FormWindowState.Normal;
+            SetForegroundWindow(GetLastActivePopup(owner.Handle));   // 設定画面から開いたダイアログがあれば、それを前に出す
+            return true;
+        }
         // R-108: _list.Theme は OS の色で解決済み。それを渡すと OS の色が独自の配色として保存される
         var draft = SettingsDraft.From(_settings, _keyMap, _settings.ToTheme(), _quickAccess);
         using var dialog = new SettingsDialog(draft, page, _currentFolder, ApplySettings, _history, _quickAccess);
-        dialog.ShowDialog(this);
+        s_settings = dialog;
+        try { dialog.ShowDialog(this); }
+        finally { s_settings = null; }
         return true;
     }
 
@@ -3362,6 +3373,12 @@ public sealed class MainForm : Form, IBookmarkHost
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool IsWindowEnabled(IntPtr window);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetLastActivePopup(IntPtr window);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
 
     private void GoParent()
     {

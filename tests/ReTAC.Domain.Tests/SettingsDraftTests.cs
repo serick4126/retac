@@ -127,6 +127,84 @@ public class SettingsDraftTests
         Assert.False(new SettingsDraft().Resident);
     }
 
+    private static ExternalTool PromptTool(string? last) => new()
+    {
+        Id = 50, Name = "入力", Prompt = new PromptDefinition { RememberLast = true, Items = [new PromptItem { Id = 1, Label = "値", LastText = last }] },
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 開いている間に別のウィンドウで足したクイックアクセスは確定しても消えない(bool editedInDialog)
+    {
+        var (settings, keyMap, quickAccess) = Baseline();
+        var draft = SettingsDraft.From(settings, keyMap, Theme.Default, quickAccess);
+        var added = new QuickAccessEntry("別窓", @"D:\other-window");
+        quickAccess.Add(added);
+        quickAccess.RemoveAt(0);   // 別のウィンドウで消した項目は戻さない
+        if (editedInDialog) draft.QuickAccess.Add(new QuickAccessEntry("画面", @"D:\dialog"));
+
+        draft.CommitTo(settings, quickAccess);
+
+        Assert.Contains(added, quickAccess.Items);
+        Assert.DoesNotContain(quickAccess.Items, e => e.Title == "仕事");
+        Assert.Equal(editedInDialog, quickAccess.Items.Any(e => e.Title == "画面"));
+    }
+
+    [Fact]
+    public void 消したツールを指す登録は_別のウィンドウで足したものも外す()
+    {
+        var (settings, keyMap, quickAccess) = Baseline();
+        var draft = SettingsDraft.From(settings, keyMap, Theme.Default, quickAccess);
+        quickAccess.Add(new QuickAccessEntry("ビュー", new ToolTarget(DefaultExternalTools.ViewerId).Serialize(), BookmarkKind.Command));
+
+        draft.RemoveTool(DefaultExternalTools.ViewerId);
+        draft.CommitTo(settings, quickAccess);
+
+        Assert.DoesNotContain(quickAccess.Items, e => e.Title == "ビュー");
+    }
+
+    [Fact]
+    public void 適用の後に別のウィンドウで変えた分も次の確定で消えない()
+    {
+        var (settings, keyMap, quickAccess) = Baseline();
+        var draft = SettingsDraft.From(settings, keyMap, Theme.Default, quickAccess);
+        draft.QuickAccess.Add(new QuickAccessEntry("画面", @"D:\dialog"));
+        draft.FileViews = draft.FileViews with { Common = draft.FileViews.Common with { ShowOverlays = false } };
+        draft.CommitTo(settings, quickAccess);   // 適用
+
+        var added = new QuickAccessEntry("後から", @"D:\later");
+        quickAccess.Add(added);
+        quickAccess.FixMissingAutomatically = true;
+        settings.FileViews = settings.FileViews with { Common = settings.FileViews.Common with { ShowOverlays = true } };
+        draft.CommitTo(settings, quickAccess);   // 何も変えずに OK
+
+        Assert.Contains(added, quickAccess.Items);
+        Assert.True(quickAccess.FixMissingAutomatically);
+        Assert.True(settings.FileViews.Common.ShowOverlays);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 開いている間に変わった外部ツールの前回の値は確定しても残る(bool definitionEdited)
+    {
+        var (settings, keyMap, quickAccess) = Baseline();
+        settings.ExternalTools = [PromptTool(null)];
+        var draft = SettingsDraft.From(settings, keyMap, Theme.Default, quickAccess);
+        settings.ExternalTools = [PromptTool("前回")];   // ツールを実行すると変わる
+        draft.ExternalTools = [draft.ExternalTools[0] with { Name = "改名" }];
+        if (definitionEdited)
+            draft.ExternalTools = [draft.ExternalTools[0] with { Prompt = PromptTool(null).Prompt! with { Title = "直した" } }];
+
+        draft.CommitTo(settings, quickAccess);
+
+        var tool = Assert.Single(settings.ExternalTools);
+        Assert.Equal("改名", tool.Name);
+        // 定義を画面で直したツールは画面のもの。直していなければ今の前回の値
+        Assert.Equal(definitionEdited ? null : "前回", tool.Prompt!.Items[0].LastText);
+    }
+
     [Fact]
     public void ToolsChangedは一覧を差し替えるたびに上がる()
     {

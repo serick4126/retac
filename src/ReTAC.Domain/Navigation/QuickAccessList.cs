@@ -61,6 +61,20 @@ public sealed class QuickAccessList
         foreach (var entry in entries) AddLoaded(entry);
     }
 
+    /// <summary>
+    /// R-102-3: 設定画面の確定。画面を開いたときの値（baseline）・下書き（draft）・今の値（current）を合わせる。
+    /// 下書きで変えていなければ今の値。変えていれば下書きの並びと内容で、別のウィンドウで消した項目は戻さず、足した項目は末尾に付ける。
+    /// </summary>
+    public static List<QuickAccessEntry> Merge(IReadOnlyList<QuickAccessEntry> baseline, IReadOnlyList<QuickAccessEntry> draft,
+        IReadOnlyList<QuickAccessEntry> current)
+    {
+        if (draft.SequenceEqual(baseline)) return [.. current];
+        var merged = new QuickAccessList(_ => null);
+        foreach (var entry in draft.Where(e => !baseline.Contains(e) || current.Contains(e))) merged.AddLoaded(entry);
+        foreach (var entry in current.Where(e => !baseline.Contains(e))) merged.AddLoaded(entry);
+        return merged._items;
+    }
+
     /// <summary>差し替えられたら true。他の項目と同じフォルダになる差し替えはしない。</summary>
     public bool Replace(int index, QuickAccessEntry entry)
     {
