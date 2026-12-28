@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using ReTAC.App;
 using ReTAC.App.Rendering;
 using ReTAC.Domain.Listing;
+using ReTAC.Domain.Navigation;
 using SortOrder = ReTAC.Domain.Listing.SortOrder;
 
 namespace ReTAC.Domain.Tests;
@@ -60,6 +61,8 @@ public class DpiChangeTests
             Right = bounds.Left + bounds.Width * dpi / form.DeviceDpi, Bottom = bounds.Top + bounds.Height * dpi / form.DeviceDpi,
         };
         SendMessage(form.Handle, WM_DPICHANGED, dpi | dpi << 16, ref rect);
+        // 文字が変わると WinForms が入力欄などの窓を作り直し、新しい窓は本物の画面の拡大率を読む。本物の変更と同じ値にそろえる
+        foreach (var child in form.Controls.Cast<Control>().ToList()) DpiMessages.SendBeforeParent(child, dpi);
         foreach (var child in form.Controls.Cast<Control>().ToList()) DpiMessages.SendAfterParent(child, dpi);
     }
 
@@ -121,8 +124,12 @@ public class DpiChangeTests
     /// 変わった後に開いたウィンドウの経路。部品は窓ができる前と後で拡大率が変わり、変更の知らせは来ない。
     /// 画面の拡大率に左右されないよう、2 倍を知らせてから窓だけを作り直し、画面の拡大率へ戻る形で確かめる。
     /// </summary>
-    private static void RecreateHandle(Control control) =>
+    private static void RecreateHandle(Control control)
+    {
+        // 子から作り直す。新しいウィンドウの子は前の大きさを持たないので、親が測るときに古い子が残らないようにする
+        foreach (var child in control.Controls.Cast<Control>().ToList()) RecreateHandle(child);
         typeof(Control).GetMethod("RecreateHandle", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, null);
+    }
 
     [Fact]
     public void 窓ができて拡大率が決まったときも文字を作り直す() => RunPerMonitor(() =>
@@ -136,5 +143,138 @@ public class DpiChangeTests
 
         Assert.Equal(dpi, list.DeviceDpi);
         Assert.Equal((width, height), (list.ZeroWidth, list.Layout.ItemBounds(0).Height));
+    });
+
+    // ---- バーと左パネル -----------------------------------------------------
+
+    private static AddressBar Address() => new(new FolderHistory(), new QuickAccessList(_ => null), _ => []);
+
+    public static TheoryData<string> Bars => ["DriveBar", "StatusBar", "AddressBar", "TopRow"];
+
+    private static Control Bar(string name)
+    {
+        if (name == "DriveBar") return new DriveBar();
+        if (name == "StatusBar") return new ReTAC.App.StatusBar();
+        if (name == "AddressBar") return Address();
+        var row = new TopRow(new DriveBar(), Address());
+        row.SetParts(drive: true, address: true);
+        return row;
+    }
+
+    [Theory]
+    [MemberData(nameof(Bars))]
+    public void バーの高さは拡大率に比例し元に戻る(string name) => RunPerMonitor(() =>
+    {
+        using var bar = Bar(name);
+        using var form = Host(bar);
+        var (dpi, height) = (bar.DeviceDpi, bar.Height);
+
+        ChangeDpi(form, dpi * 2);
+        Assert.InRange((double)bar.Height / height, 1.7, 2.3);
+
+        ChangeDpi(form, dpi);
+        Assert.Equal(height, bar.Height);
+    });
+
+    [Theory]
+    [MemberData(nameof(Bars))]
+    public void バーは窓ができて拡大率が決まったときも高さを直す(string name) => RunPerMonitor(() =>
+    {
+        using var bar = Bar(name);
+        using var form = Host(bar);
+        var height = bar.Height;
+        ChangeDpi(form, bar.DeviceDpi * 2);
+
+        RecreateHandle(bar);
+
+        Assert.Equal(height, bar.Height);
+    });
+
+    [Fact]
+    public void 左パネルの幅と選択欄の高さは比例し保存する幅は変わらない() => RunPerMonitor(() =>
+    {
+        using var panel = new LeftPanel();
+        var list = List(FileViewMode.List);
+        using var area = new CentralDisplayArea(new FileDisplayPanel(list, new IncrementalSearchBar(list)), 200);
+        using var form = Host(area);
+        area.ShowLeft(panel);
+        CreateHandles(form);
+        LeftPanel.ApplyFont(panel, Theme.Default);
+        var selector = panel.Controls.OfType<Button>().Single();
+        var (dpi, width, height) = (panel.DeviceDpi, panel.Width, selector.Height);
+
+        ChangeDpi(form, dpi * 2);
+        Assert.InRange((double)panel.Width / width, 1.95, 2.05);
+        Assert.InRange((double)selector.Height / height, 1.7, 2.3);
+        Assert.Equal(200, area.SavedLeftWidth);
+
+        ChangeDpi(form, dpi);
+        Assert.Equal((width, height), (panel.Width, selector.Height));
+    });
+
+    [Fact]
+    public void 変わった後にフォントを選び直しても左パネルの大きさが合う() => RunPerMonitor(() =>
+    {
+        using var panel = new LeftPanel();
+        using var form = Host(panel);
+        var dpi = panel.DeviceDpi;
+        ChangeDpi(form, dpi * 2);
+
+        LeftPanel.ApplyFont(panel, Theme.Default with { LeftPanelFontSize = 9f });
+        Assert.Equal(9f * dpi * 2 / 72f, panel.Font.Size, 0.01f);
+
+        ChangeDpi(form, dpi);
+        Assert.Equal(9f * dpi / 72f, panel.Font.Size, 0.01f);
+    });
+
+    [Fact]
+    public void プレビューの名前欄の高さが比例する() => RunPerMonitor(() =>
+    {
+        using var preview = new PreviewView();
+        using var form = Host(preview);
+        LeftPanel.ApplyFont(preview, Theme.Default);
+        var name = preview.Controls.OfType<Label>().Single();
+        var (dpi, height) = (preview.DeviceDpi, name.Height);
+
+        ChangeDpi(form, dpi * 2);
+        Assert.InRange((double)name.Height / height, 1.7, 2.3);
+        ChangeDpi(form, dpi);
+        Assert.Equal(height, name.Height);
+    });
+
+    public class BookmarkHost : DispatchProxy
+    {
+        public BookmarkSet Set = new();
+        protected override object? Invoke(MethodInfo? method, object?[]? args) =>
+            method!.ReturnType == typeof(BookmarkSet) ? Set
+            : method.ReturnType == typeof(string) ? ""
+            : method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType)
+            : null;
+    }
+
+    private static BookmarkItems Items(out Bookmark group)
+    {
+        var host = DispatchProxy.Create<IBookmarkHost, BookmarkHost>();
+        group = new Bookmark("まとめ", BookmarkKind.Group) { Children = [new Bookmark("中", BookmarkKind.Group) { Children = [] }] };
+        ((BookmarkHost)(object)host).Set.Bar.Add(group);
+        return new BookmarkItems(host, new Control());
+    }
+
+    [Fact]
+    public void ブックマークビューのアイコンの大きさが変わり展開状態は残る() => RunPerMonitor(() =>
+    {
+        using var view = new BookmarkTreeView(Items(out var group), []);
+        view.Rebuild();
+        using var form = Host(view);
+        view.Nodes[0].Nodes[0].Expand();
+        var dpi = view.DeviceDpi;
+
+        ChangeDpi(form, dpi * 2);
+        Assert.Equal(16 * dpi * 2 / 96, view.ImageList!.ImageSize.Width);
+        Assert.Equal([group.Id], view.ExpandedGroupIds);
+
+        // 窓を作り直すと、展開状態は素の TreeView でも消える（最初の窓では残る）。ここではアイコンの大きさだけを見る
+        RecreateHandle(view);
+        Assert.Equal(16 * dpi / 96, view.ImageList!.ImageSize.Width);
     });
 }

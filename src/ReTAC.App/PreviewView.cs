@@ -294,6 +294,18 @@ public sealed class PreviewView : UserControl
         _tip.SetToolTip(_name, path ?? "");
     }
 
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        UpdateNameHeight();   // R-66
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        UpdateNameHeight();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
     private void UpdateNameHeight() => _name.Height = _name.Font.Height + LogicalToDeviceUnits(8);
 
     protected override void OnEnter(EventArgs e)

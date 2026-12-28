@@ -327,8 +327,8 @@ public sealed class ColorFontPage : UserControl
         // 受け取られなかったほうを捨てないと、描いている最中のフォントを壊す
         // （ファイルリストと左パネルを同じ大きさにすると必ず起きる）
         var wanted = FileListSelected
-            ? new Font(_theme.FontFamily, _theme.FontSize)
-            : new Font(_theme.LeftPanelFontFamily, _theme.LeftPanelFontSize);
+            ? DpiFont.Create(_theme.FontFamily, _theme.FontSize, _preview.DeviceDpi)
+            : DpiFont.Create(_theme.LeftPanelFontFamily, _theme.LeftPanelFontSize, _preview.DeviceDpi);   // R-66-5
         _preview.Font = wanted;
         if (ReferenceEquals(_preview.Font, wanted))
         {

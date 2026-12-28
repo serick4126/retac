@@ -669,6 +669,17 @@ public sealed class AddressBar : Control
     protected override void OnDpiChangedAfterParent(EventArgs e)
     {
         base.OnDpiChangedAfterParent(e);
+        ApplyDpi();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyDpi();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
+    private void ApplyDpi()
+    {
         _icon?.Dispose();
         _icon = null;   // 次の描画で大きさを合わせて取り直す
         Height = BarHeight;

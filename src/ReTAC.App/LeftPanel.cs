@@ -65,10 +65,25 @@ public sealed class LeftPanel : UserControl
         UpdateSelectorHeight();
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        UpdateSelectorHeight();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
     /// <summary>R-96 / R-66: 既定の 23px 固定では Meiryo 等の行の高いフォントや高 DPI で文字の上下が切れる。
     /// 高さはその時点のフォントの実測から決める。</summary>
     private void UpdateSelectorHeight() =>
-        _selector.Height = TextRenderer.MeasureText("ドライブツリー ▼", _selector.Font).Height + _selector.LogicalToDeviceUnits(8);
+        _selector.Height = TextRenderer.MeasureText("ドライブツリー ▼", _selector.Font).Height + LogicalToDeviceUnits(8);
+
+    /// <summary>
+    /// R-101: 左パネルのフォントを当てる。大きさは、当てる先の今の拡大率で決める（R-66-5）。
+    /// 共有せず、前のものも自分では捨てない（ファイナライザーに任せる）。拡大率が変わると WinForms が別の実体に差し替え、
+    /// 値が等しければ代入しても前の実体が残るので、どれが使用中かをこちらでは決められない。
+    /// </summary>
+    internal static void ApplyFont(Control target, Rendering.Theme theme) =>
+        target.Font = Rendering.DpiFont.Create(theme.LeftPanelFontFamily, theme.LeftPanelFontSize, target.DeviceDpi);
+
     public void ShowView(LeftPanelViewKind kind, Control view)
     {
         // ビューの寿命は MainForm が所有し、切り替え後に再利用する。ここでは外すだけで破棄しない。

@@ -102,6 +102,12 @@ public sealed class CentralDisplayArea : UserControl
         ApplyScaleAndWidth();
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyScaleAndWidth();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
     private void ApplyScaleAndWidth()
     {
         if (_arranging || _split.Panel1Collapsed) return;

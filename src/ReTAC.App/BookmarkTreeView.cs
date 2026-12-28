@@ -50,8 +50,7 @@ public sealed class BookmarkTreeView : TreeView
         ShowNodeToolTips = true;
         AllowDrop = true;
         BorderStyle = BorderStyle.None;
-        _images.ImageSize = new Size(LogicalToDeviceUnits(16), LogicalToDeviceUnits(16));
-        _images.Images.Add("", new Bitmap(_images.ImageSize.Width, _images.ImageSize.Height));   // 絵の無い項目
+        ResetImages();
         ImageList = _images;
         _hold.Tick += (_, _) =>
         {
@@ -63,6 +62,33 @@ public sealed class BookmarkTreeView : TreeView
             _hold.Dispose();
             _images.Dispose();   // TreeView は渡された ImageList を破棄しない。ウィンドウを閉じるたびに残る
         };
+    }
+
+    private void ResetImages()
+    {
+        _images.Images.Clear();
+        _images.ImageSize = new Size(LogicalToDeviceUnits(16), LogicalToDeviceUnits(16));
+        _images.Images.Add("", new Bitmap(_images.ImageSize.Width, _images.ImageSize.Height));   // 絵の無い項目
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        ApplyDpi();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyDpi();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
+    /// <summary>R-66-2 / R-66-5: 前の大きさのアイコンを引き伸ばさず、今の大きさで取り直す。</summary>
+    private void ApplyDpi()
+    {
+        if (_images.ImageSize.Width == LogicalToDeviceUnits(16)) return;
+        ResetImages();
+        Rebuild();
     }
 
     /// <summary>今の BookmarkSet から作り直す。展開状態・選択は ID で引き継ぐ（名前変更・移動の後も同じグループに付く）。</summary>
@@ -197,6 +223,7 @@ public sealed class BookmarkTreeView : TreeView
             {
                 BeginInvoke(() =>
                 {
+                    if (size != _images.ImageSize.Width) { DisposeAll(task.Result); return; }   // R-66-5: 読んでいる間に拡大率が変わった。作り直した側が取り直す
                     foreach (var ((path, mode), image) in task.Result)
                     {
                         if (image is null) continue;

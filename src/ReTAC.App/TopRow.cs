@@ -58,6 +58,18 @@ public sealed class TopRow : Control
     /// <summary>アドレスバーの外側の左右の余白。ブックマークバーもこの余白に揃える。</summary>
     public int SideMargin => LogicalToDeviceUnits(6);
 
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        Relayout();   // R-66
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Relayout();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
     private void Relayout()
     {
         if (!_laying) PerformLayout();

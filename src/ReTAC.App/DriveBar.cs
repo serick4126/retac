@@ -60,6 +60,7 @@ public sealed class DriveBar : Control
     {
         base.OnHandleCreated(e);
         ImeBlock.Detach(this);   // R-143 / B-04: ImeMode だけでは効かない（理由は ImeBlock）。ハンドル再生成のたびに掛け直す
+        if (_builtDpi != DeviceDpi) Rebuild();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
     }
 
     /// <summary>ドライブまたはデスクトップが選ばれた（14.1 節: シングルクリック）。</summary>
@@ -200,14 +201,18 @@ public sealed class DriveBar : Control
         if (CurrentDriveLetters() != _driveLetters) Rebuild();
     }
 
+    /// <summary>ボタンを並べたときの DPI。</summary>
+    private int _builtDpi;
+
     private void Rebuild()
     {
+        using var measure = CreateGraphics();   // 窓を作り、DPI がここで決まることがある。寸法を読むより先に作る
+        _builtDpi = DeviceDpi;
         _driveLetters = CurrentDriveLetters();
         var iconSize = IconSize;
         var padding = Scaled(6);
         var gap = Scaled(2);
 
-        using var measure = CreateGraphics();
         var textHeight = TextRenderer.MeasureText(measure, "Mg", Font).Height;
         var buttonHeight = Math.Max(iconSize, textHeight) + padding;
         Height = buttonHeight + gap * 2;

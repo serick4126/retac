@@ -62,6 +62,13 @@ public sealed class StatusBar : Control
     private int Scaled(int logical) => logical * DeviceDpi / 96;
     private int IconSize => Scaled(12);
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        _sizeColumn = -1;
+        UpdateHeight();   // R-66-5: 窓ができて DPI が決まったときは、変更の知らせが来ない
+    }
+
     private void UpdateHeight()
     {
         using var g = CreateGraphics();
