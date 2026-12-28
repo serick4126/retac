@@ -61,6 +61,8 @@
     "QuickAccessFixMissing": "dialog:SettingsDialog#QuickAccessPage",
 
     "FolderHistory": "runtime:MainForm",
+    "SaveNumber": "runtime:AppSettings",
+    "StandsInFor": "runtime:AppSettings",
 
     "FileViews": ["dialog:SettingsDialog#FileViewPage", "menu:FileListView#DetailsHeader"],
     "DetailsColumnWidths": "runtime:FileListView"
@@ -715,6 +717,15 @@
       "rule": "同じ設定ファイルを書く ReTAC のプロセスは 1 つ。起動を続けるのは排他を取れたときだけで、返事が無い・遅いことでは起動しない。書く前に書く先の排他を持つ（横から逃がし先へも、逃がし先から横へ戻るときも）。排他の名前は設定ファイルの親フォルダの最終パスから作り、確かめられない書く先には起動も保存もしない（代わりの名前を作らない）。排他は Global\\ でセッションをまたぎ、要求を渡すパイプは SID・セッションごと。排他を取った書く先ごとに要求を待ち受ける。",
       "enforcedBy": "SingleInstance.Decide・SettingsLocation.Choose・AppSettings.Save（InstanceLocks.TryHold）",
       "testedBy": "tests/ReTAC.Domain.Tests/SingleInstanceTests.cs"
+    },
+    {
+      "id": "INV-SETTINGS-LATEST",
+      "status": "enforced",
+      "specIds": ["R-55-3", "V-07"],
+      "applies": ["settings:SaveNumber", "settings:StandsInFor", "app:AppSettings"],
+      "rule": "起動のときは横と逃がし先の両方を読み、この配置の設定として最後に保存したほうを使う。順番は保存の通し番号（SaveNumber）で決め、ファイルの日時では決めない。逃がし先には代わりに書いた配置（StandsInFor）を入れ、別の配置の分は横があれば読まない。横があるのに読めなかった回は横へ書かない。差し替える前に中身をディスクへ書き終える。",
+      "enforcedBy": "AppSettings.Load・ReadsFallback・Save / SafeFileWrite.WriteReplacing（flushToDisk）",
+      "testedBy": "tests/ReTAC.Domain.Tests/AppSettingsWriteTests.cs"
     },
     {
       "id": "INV-STARTUP-REQUEST-ONCE",

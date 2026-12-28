@@ -155,6 +155,20 @@ public sealed class AppSettings
     /// <summary>N-02: 移動とコピー先で共通のひとつ。R-20-3 により卓駆からは引き継がない。</summary>
     public List<string> FolderHistory { get; set; } = [];
 
+    // --- 保存の記録（画面には出さない） -----------------------------------
+    /// <summary>R-55-3: 保存のたびに 1 増える。横と逃がし先のどちらが後に保存したものかを決める（日時では決めない）。</summary>
+    public long SaveNumber { get; set; }
+
+    /// <summary>
+    /// R-55-3: 逃がし先に書くときだけ入れる、代わりに書いた配置（横の設定ファイルの最終パス）。横に書くときは null。
+    /// 逃がし先は配置先によらず共通なので、別の場所に置いた ReTAC の設定を「新しい」と取り違えないための印。
+    /// </summary>
+    public string? StandsInFor { get; set; }
+
+    /// <summary>横のファイルがあるのに読めなかった。この回は横へ書かない（読んでいない設定を消さない）。</summary>
+    [JsonIgnore]
+    internal bool PrimaryUnread { get; set; }
+
     // ---------------------------------------------------------------------
 
     internal static readonly JsonSerializerOptions Json = new()
@@ -182,21 +196,56 @@ public sealed class AppSettings
     /// <param name="preferredPath">R-142: 起動時に決めた書く先。あればそこを先に読む。</param>
     public static AppSettings Load(string? preferredPath = null)
     {
-        foreach (var path in preferredPath == FallbackPath ? new[] { FallbackPath, PrimaryPath } : new[] { PrimaryPath, FallbackPath })
+        var (settings, path) = Load(PrimaryPath, FallbackPath, preferredPath);
+        if (path is not null) s_actualPath = path;
+        return settings;
+    }
+
+    /// <summary>R-55-3: 横と逃がし先の両方を読み、この配置の設定として最後に保存したほうを返す。引数はテストでの差し替え用。</summary>
+    /// <returns>読めたファイルの場所。どちらも読めなければ既定値と null</returns>
+    internal static (AppSettings Settings, string? Path) Load(string primaryPath, string fallbackPath, string? preferredPath)
+    {
+        var (primary, primaryUnread) = Read(primaryPath);
+        var (fallback, _) = Read(fallbackPath);
+        var useFallback = ReadsFallback(primary, fallback, SettingsLocation.SettingsIdentity(primaryPath), preferredPath == fallbackPath);
+        var (settings, path) = useFallback ? (fallback, fallbackPath) : (primary, primaryPath);
+        var result = settings ?? new AppSettings();
+        result.PrimaryUnread = primaryUnread;
+        return (result, settings is null ? null : path);
+    }
+
+    /// <summary>
+    /// 壊れていても既定値で起動する。設定ファイルのために動かなくなってはならない。
+    /// 一時的に読めないときは、書き込みと同じだけ待ってやり直す。それでも読めなければ Unread（中身があるのに読んでいない）。
+    /// </summary>
+    private static (AppSettings? Settings, bool Unread) Read(string path)
+    {
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
-                if (!File.Exists(path)) continue;
-                if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json) is not { } loaded) continue;
-                s_actualPath = path;
-                return loaded;
+                if (!File.Exists(path)) return (null, false);
+                return (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Json), false);
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            catch (JsonException) { return (null, false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // 壊れていても既定値で起動する。設定ファイルのために動かなくなってはならない
+                if (attempt >= WriteAttempts) return (null, true);
+                Thread.Sleep(WriteRetryDelay);
             }
         }
-        return new AppSettings();
+    }
+
+    /// <summary>
+    /// 両方読めたとき: 逃がし先の印が自分の横なら番号の大きいほう（同じなら横）。別の配置の代わりに書かれたものは読まない。
+    /// 印が無ければ、起動時に決めた書く先（preferFallback）。片方しか読めなければ、読めたほう。
+    /// </summary>
+    internal static bool ReadsFallback(AppSettings? primary, AppSettings? fallback, string? primaryIdentity, bool preferFallback)
+    {
+        if (fallback is null) return false;
+        if (primary is null) return true;
+        if (fallback.StandsInFor is not { } mark) return preferFallback;
+        return string.Equals(mark, primaryIdentity, StringComparison.OrdinalIgnoreCase) && fallback.SaveNumber > primary.SaveNumber;
     }
 
     /// <returns>MovedToFallback ならフォールバックへ逃がした（R-55-3 の通知が要る）。Blocked ならどこにも書いていない（R-142）。</returns>
@@ -209,12 +258,13 @@ public sealed class AppSettings
     /// </summary>
     internal SaveResult Save(string primaryPath, string fallbackPath, IInstanceLocks locks, ref string? actualPath)
     {
-        var json = JsonSerializer.Serialize(this, Json);
-        if (locks.TryHold(primaryPath))
+        SaveNumber++;
+        StandsInFor = null;
+        if (!PrimaryUnread && locks.TryHold(primaryPath))
         {
             try
             {
-                WriteAtomic(primaryPath, json);
+                WriteAtomic(primaryPath, JsonSerializer.Serialize(this, Json));
                 actualPath = primaryPath;
                 return SaveResult.Saved;
             }
@@ -225,7 +275,8 @@ public sealed class AppSettings
         }
         if (!locks.TryHold(fallbackPath)) return SaveResult.Blocked;
         Directory.CreateDirectory(Path.GetDirectoryName(fallbackPath)!);
-        WriteAtomic(fallbackPath, json);
+        StandsInFor = SettingsLocation.SettingsIdentity(primaryPath);
+        WriteAtomic(fallbackPath, JsonSerializer.Serialize(this, Json));
         var moved = actualPath != fallbackPath;
         actualPath = fallbackPath;
         return moved ? SaveResult.MovedToFallback : SaveResult.Saved;

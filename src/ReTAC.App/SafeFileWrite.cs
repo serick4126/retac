@@ -27,6 +27,9 @@ internal static class SafeFileWrite
                 created = true;
                 using var writer = new StreamWriter(stream, new UTF8Encoding(false));
                 writer.Write(text);
+                // V-07: 差し替える前にディスクへ書き終える。待たないと、停電で差し替えだけが残り、中身の無いファイルになりうる
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
             }
             (move ?? ((from, to) => File.Move(from, to, overwrite: true)))(temp, full);
             created = false;
