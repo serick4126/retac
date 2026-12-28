@@ -176,6 +176,13 @@ public static class CopyPlanner
         public int Conflicts { get; private set; }
         private int _folders;
 
+        /// <summary>
+        /// 計画に入れたフォルダ（宛先のパスごと）。Whole はフォルダごと渡す項目、Listing は中をたどったフォルダの一覧（どちらかだけ）。
+        /// どちらも null はリンクの所（中をたどらない）。
+        /// </summary>
+        private sealed record Planned(DirectoryInfo Source, CopyPlanItem? Whole, Dictionary<string, FileSystemInfo>? Listing, DestinationState Expected);
+        private readonly Dictionary<string, Planned> _planned = new(StringComparer.OrdinalIgnoreCase);
+
         /// <param name="parentListing">
         /// 転送先のフォルダの一覧。<b>この計画が転送する項目も足していく</b>（転送したあとの宛先の姿）。
         /// 同じ宛先になる項目が 2 つあるとき（別のフォルダの同じ名前・別名と転送元の名前の重なり）、後の項目を普通の衝突として判定するため
@@ -183,6 +190,7 @@ public static class CopyPlanner
         public void AddFolder(DirectoryInfo source, string destinationFolder, Dictionary<string, FileSystemInfo> parentListing)
         {
             var target = Path.Combine(destinationFolder, source.Name);
+            if (_planned.TryGetValue(target, out var prior)) { Merge(source, target, prior); return; }
             var state = StateOf(parentListing, source.Name);
 
             // R-125: 同じドライブの中の移動は名前の付け替え。OS はリンクの先をたどらず、リンクそのものを移す。
@@ -192,7 +200,12 @@ public static class CopyPlanner
             if (state.Kind == DestinationKind.Absent && renames) { AddWhole(); return; }
 
             // ジャンクション／シンボリックリンクは辿らない（理由は TransferGuards.CanDescend）。今までどおり、空のフォルダだけを作る
-            if (source.Attributes.HasFlag(FileAttributes.ReparsePoint)) { Folders.Add(new PlannedFolder(target, state, null)); return; }
+            if (source.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                Folders.Add(new PlannedFolder(target, state, null));
+                _planned[target] = new(source, null, null, state);
+                return;
+            }
 
             // R-125: 宛先に同じ名前の項目が無ければ、中で衝突は起きない。配下にリンクが無ければフォルダごと OS に渡す
             // （コピーと、ドライブをまたぐ移動。リンクがあるのにフォルダごと渡すと、OS がリンクの先をコピーするおそれがある）
@@ -200,12 +213,43 @@ public static class CopyPlanner
 
             void AddWhole()
             {
-                Items.Add(new CopyPlanItem(source.FullName, destinationFolder) { WholeFolder = true });
+                var item = new CopyPlanItem(source.FullName, destinationFolder) { WholeFolder = true };
+                Items.Add(item);
                 parentListing[source.Name] = source;
+                _planned[target] = new(source, item, null, DestinationState.Absent);
             }
 
             Folders.Add(new PlannedFolder(target, state, source.FullName));
-            Walk(source, target, state.Kind == DestinationKind.Folder ? Listing(target).Entries : new(StringComparer.OrdinalIgnoreCase));
+            var listing = state.Kind == DestinationKind.Folder ? Listing(target).Entries : new(StringComparer.OrdinalIgnoreCase);
+            _planned[target] = new(source, null, listing, state);
+            if (state.Kind == DestinationKind.Absent) parentListing[source.Name] = source;   // 後の同じ名前のファイルから見えるように
+            Walk(source, target, listing);
+        }
+
+        /// <summary>
+        /// R-125: 別の場所の同じ名前のフォルダは、宛先の 1 つのフォルダへまとめる。後のフォルダは「宛先にある」のではなく、
+        /// この計画が先に入れたもの。そのまま「ある」と計画に入れると、登録の前の確認で何も転送せずに止まる。
+        /// </summary>
+        private void Merge(DirectoryInfo source, string target, Planned prior)
+        {
+            if (source.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;   // 後の項目がリンク: 中はたどらないので、足すものが無い
+            // 先の項目がリンク: 開くと、後の項目の中身をリンクの先へ書くことになる
+            if (prior.Source.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException($"{prior.Source.Name} はリンクのため、同じ名前のフォルダとまとめられません。");
+
+            var listing = prior.Listing;
+            if (listing is null)
+            {
+                // 先の項目は「フォルダごと 1 件」。当たったこの段だけを、作るフォルダと中の項目に分ける
+                Items.Remove(prior.Whole!);
+                listing = new(StringComparer.OrdinalIgnoreCase);
+                _planned[target] = prior = prior with { Whole = null, Listing = listing };
+                Folders.Add(new PlannedFolder(target, prior.Expected, prior.Source.FullName));
+                Walk(prior.Source, target, listing);
+            }
+            // 後の転送元も控える（移動の後で、両方の空になったフォルダを片付ける）
+            Folders.Add(new PlannedFolder(target, prior.Expected, source.FullName));
+            Walk(source, target, listing);
         }
 
         /// <summary>転送元のフォルダの中を、宛先のフォルダ（target）へ入れる。</summary>

@@ -453,6 +453,77 @@ public sealed class TransferExecutionTests : IDisposable
 
     // ---- ドロップのコピーと移動（R-93）を 1 件の記録にする ----
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 同じ名前のフォルダ2つの移動は_1つにまとまり_元に戻せる(bool moving)
+    {
+        var (first, second, destination) = (Dir(@"a\x"), Dir(@"b\x"), Dir("dst"));
+        Write(first, "f.txt", "from-a", Old);
+        Write(first, "a.txt", "a", New);
+        Write(second, "f.txt", "from-b", New);
+        var target = Path.Combine(destination, "x");
+        var plan = CopyPlanner.Build([first, second], destination, CopyCondition.NewerOnly, moving: moving);
+
+        var outcome = Run(plan, moving);
+
+        Assert.True(outcome.Completed);
+        Assert.Null(outcome.Changed);
+        Assert.Equal("from-b", File.ReadAllText(Path.Combine(target, "f.txt")));
+        Assert.Equal("a", File.ReadAllText(Path.Combine(target, "a.txt")));
+        Assert.Equal(!moving, Directory.Exists(first));
+        Assert.Equal(!moving, Directory.Exists(second));
+        var record = outcome.Record!;
+        Assert.Equal([target], record.CreatedFolders);   // 2 回記録すると、元に戻すが 2 回消そうとする
+        // MainForm.UndoLast と同じく、確かめて通ったものだけを戻す（f.txt の先の版は、後の版に上書きされたので通らない）
+        var ok = record.Items.Where(item =>
+            UndoCheck.Check(record.KindOf(item), item, UndoRecorder.Stamp, UndoRecorder.IsEmptyFolder) == UndoProblem.None).ToList();
+        Assert.Contains(ok, i => i.After.EndsWith("a.txt", StringComparison.Ordinal));
+        if (!moving) return;   // コピーを戻すのは、ごみ箱へ送るだけ（テストはごみ箱に触らない）
+
+
+        // 元に戻す（MainForm.UndoLast と同じ順: 消したフォルダを作り直す → 逆順に戻す → 作ったフォルダを空なら消す）。
+        // 先の a.txt は上書きしていないので戻り、上書きされた a の f.txt は戻らない（移動の上書きは戻らない）
+        foreach (var folder in record.RemovedFolders) Directory.CreateDirectory(folder);
+        OnSta(() =>
+        {
+            using var operation = new ShellFileOperation(IntPtr.Zero, silentOverwrite: false, noUi: true);
+            foreach (var (_, item) in record.Steps(ok))
+                operation.Move(item.After, Path.GetDirectoryName(item.Before!)!, null);
+            // 同じ宛先へ 2 件送った分は、後の版を戻すと先の版の分は対象が無くなる（別の場所の同じ名前のファイルと同じ）
+            operation.Execute();
+        });
+        foreach (var folder in record.CreatedFolders.Reverse())
+            if (UndoRecorder.IsEmptyFolder(folder)) Directory.Delete(folder);
+        Assert.Equal("a", File.ReadAllText(Path.Combine(first, "a.txt")));
+        Assert.Equal("from-b", File.ReadAllText(Path.Combine(second, "f.txt")));
+        Assert.False(Directory.Exists(target));
+    }
+
+    [Fact]
+    public void 同じ名前の空のフォルダ2つも_1つ作って両方の転送元を片付ける()
+    {
+        var (first, second, destination) = (Dir(@"a\x"), Dir(@"b\x"), Dir("dst"));
+        var plan = CopyPlanner.Build([first, second], destination, CopyCondition.NewerOnly, moving: true);
+
+        var outcome = Run(plan, moving: true);
+
+        Assert.True(outcome.Completed);
+        Assert.True(Directory.Exists(Path.Combine(destination, "x")));
+        Assert.False(Directory.Exists(first));
+        Assert.False(Directory.Exists(second));
+    }
+
+    private static void OnSta(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() => { try { action(); } catch (Exception ex) { failure = ex; } });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(60)));
+        Assert.Null(failure);
+    }
+
     [Fact]
     public void コピーしたフォルダの中へ移しても_直後の記録はどれも変わっていないと判定する()
     {

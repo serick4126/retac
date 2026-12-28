@@ -28,7 +28,8 @@ internal static class TransferExecution
         if (plan.Folders.FirstOrDefault(f => DestinationState.Of(f.FullPath).Kind != f.Expected.Kind) is { } changed)
             return changed.FullPath;
 
-        foreach (var folder in plan.Folders)
+        // R-125: まとめた同じ名前のフォルダは、同じパスが 2 件ある。2 回記録すると「元に戻す」が 2 回消そうとする
+        foreach (var folder in plan.Folders.DistinctBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
         {
             if (folder.Expected.Kind == DestinationKind.Folder) continue;   // 既にある。作り直さない
             if (folder.Expected.Kind == DestinationKind.Absent) recorder?.AddCreatedFolder(folder.FullPath);

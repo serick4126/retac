@@ -1217,7 +1217,8 @@ public sealed class MainForm : Form, IBookmarkHost
 
         var verb = moving ? "移動" : "コピー";
         // 複写条件で全件が対象外になるのは差分更新では普通のこと。ダイアログは出さず、ステータスバーで知らせる（R-129）
-        if (plan.Items.Count == 0)
+        // 同じ名前の空のフォルダをまとめた計画は、項目が無くてもフォルダを作る（同じパスが 2 件ある）
+        if (plan.Items.Count == 0 && plan.Folders.DistinctBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase).Count() == plan.Folders.Count)
         {
             _statusBar.ShowMessage($"{verb}する項目はありませんでした", CompletionHoldMilliseconds);
             return true;

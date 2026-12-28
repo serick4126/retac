@@ -617,6 +617,110 @@ public sealed class CopyPlannerTests : IDisposable
         Assert.Null(plan.Folders.Single(f => f.FullPath == Path.Combine(destination, "pack", "link")).Source);
     }
 
+    /// <summary>転送元の parent の下に name のフォルダを作り、ファイルを置く。</summary>
+    private string Folder(string parent, string name, params (string File, DateTime Written)[] files)
+    {
+        var folder = Dir(Path.Combine(parent, name));
+        foreach (var (file, written) in files) File_(folder, file, written);
+        return folder;
+    }
+
+    [Fact]
+    public void 別の場所の同じ名前のフォルダは_1つにまとめて中の衝突を尋ねる()
+    {
+        // R-125: 後のフォルダが先の「フォルダごと 1 件」に当たったら、1 段だけ開いて中身を足す
+        var first = Folder("a", "x", ("f.txt", Old), ("a.txt", New));
+        var second = Folder("b", "x", ("f.txt", New), ("b.txt", New));
+        var destination = Dir("dst");
+        var target = Path.Combine(destination, "x");
+        var asked = new List<CopyPlanner.Conflict>();
+
+        var plan = CopyPlanner.Build([first, second], destination, Answers(asked, CopyCondition.NewerOnly), Names());
+
+        Assert.Single(asked);
+        Assert.Equal(Path.Combine(target, "f.txt"), asked[0].Destination);
+        Assert.DoesNotContain(plan.Items, i => i.WholeFolder);
+        Assert.Equal(
+            [Path.Combine(first, "a.txt"), Path.Combine(first, "f.txt"), Path.Combine(second, "b.txt"), Path.Combine(second, "f.txt")],
+            plan.Items.Select(i => i.Source));
+        Assert.Equal(DestinationKind.File, plan.Items[^1].Expected.Kind);
+        // 同じ宛先は「無い」と「ある」の両方にならない。移動の後は両方の転送元を片付ける
+        Assert.All(plan.Folders, f => Assert.Equal((target, DestinationKind.Absent), (f.FullPath, f.Expected.Kind)));
+        Assert.Equal([first, second], plan.Folders.Select(f => f.Source));
+    }
+
+    [Fact]
+    public void 宛先に前からある同じ名前のフォルダへも_まとめて入れる()
+    {
+        var first = Folder("a", "x", ("f.txt", New));
+        var second = Folder("b", "x", ("f.txt", Newer));
+        var destination = Dir("dst");
+        Folder("dst", "x", ("f.txt", Old));
+        var asked = new List<CopyPlanner.Conflict>();
+
+        var plan = CopyPlanner.Build([first, second], destination,
+            Answers(asked, CopyCondition.NewerOnly, CopyCondition.NewerOnly), Names());
+
+        Assert.Equal(2, asked.Count);   // 2 つ目は、1 つ目を転送した後の姿と比べる
+        Assert.Equal(2, plan.Items.Count);
+        Assert.All(plan.Folders, f => Assert.Equal(DestinationKind.Folder, f.Expected.Kind));
+        Assert.Equal([first, second], plan.Folders.Select(f => f.Source));
+    }
+
+    [Fact]
+    public void 入れ子も同じ名前なら_当たった段だけを開く()
+    {
+        var first = Folder("a", "x");
+        Folder(Path.Combine("a", "x"), "s", ("f.txt", New));
+        Folder(Path.Combine("a", "x"), "other", ("o.txt", New));
+        var second = Folder("b", "x");
+        Folder(Path.Combine("b", "x"), "s", ("h.txt", New));
+        var destination = Dir("dst");
+
+        var plan = CopyPlanner.Build([first, second], destination, CopyCondition.NewerOnly);
+
+        var whole = Assert.Single(plan.Items, i => i.WholeFolder);
+        Assert.Equal(Path.Combine(first, "other"), whole.Source);
+        Assert.Equal(["f.txt", "h.txt"], plan.Items.Where(i => !i.WholeFolder).Select(i => Path.GetFileName(i.Source)));
+        Assert.Equal(2, plan.Folders.Count(f => f.FullPath == Path.Combine(destination, "x", "s")));
+    }
+
+    [Fact]
+    public void 名前の大文字と小文字だけが違うフォルダも_1つにまとめる()
+    {
+        var first = Folder("a", "Foo", ("a.txt", New));
+        var second = Folder("b", "foo", ("b.txt", New));
+        var destination = Dir("dst");
+
+        var plan = CopyPlanner.Build([first, second], destination, CopyCondition.NewerOnly);
+
+        Assert.DoesNotContain(plan.Items, i => i.WholeFolder);
+        Assert.Equal(["a.txt", "b.txt"], plan.Items.Select(i => Path.GetFileName(i.Source)));
+        Assert.All(plan.Folders, f => Assert.Equal(Path.Combine(destination, "Foo"), f.FullPath, ignoreCase: true));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 先の項目がリンクなら_まとめずに例外を出す(bool moving)
+    {
+        // 開くと、後の項目の中身をリンクの先へ書くことになる
+        var outside = Dir("outside");
+        Dir("a");
+        var link = Path.Combine(_root, "a", "x");
+        Junction(link, outside);
+        var folder = Folder("b", "x", ("f.txt", New));
+        var destination = Dir("dst");
+
+        var error = Assert.Throws<IOException>(
+            () => CopyPlanner.Build([link, folder], destination, CopyCondition.NewerOnly, moving: moving));
+        Assert.Equal("x はリンクのため、同じ名前のフォルダとまとめられません。", error.Message);
+
+        // 後の項目がリンクなら何も足さない
+        var plan = CopyPlanner.Build([folder, link], destination, CopyCondition.NewerOnly, moving: moving);
+        Assert.Equal(folder, Assert.Single(plan.Items).Source);
+    }
+
     [Fact]
     public void たどったフォルダの数を知らせる()
     {
