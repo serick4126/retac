@@ -3060,38 +3060,62 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool Reload(string? cursorName = null, IReadOnlySet<string>? marks = null, bool revealCursor = false)
     {
         if (_currentFolder.Length == 0) return false;
-        _ = ReloadAsync(cursorName, marks, revealCursor);
+        _reloadArgs = (cursorName ?? _reloadArgs.Cursor, marks ?? _reloadArgs.Marks, revealCursor || _reloadArgs.Reveal);
+        // 利用者の移動の途中なら始めない。移動が開けずに終わったときに、覚えた引数で 1 回行う（R-7）
+        if (_nav.BeginReload() is { } ticket) _ = ReloadAsync(ticket);
         return true;
     }
 
-    private async Task ReloadAsync(string? cursorName, IReadOnlySet<string>? marks, bool revealCursor)
-    {
-        var (start, generation) = (_currentFolder, _openGeneration);
-        // 6 章: カレントフォルダが消えたら、表示できる階層まで遡る（上限はドライブルート）。
-        // N-05: 存在の確認は背景で行う。自動更新のたびに通るので、UI スレッドで確かめると
-        // ネットワークやクラウドのフォルダでは返事を待つ間、画面と閉じるボタンまで止まっていた
-        var climb = Task.Run(() =>
-        {
-            var (folder, name) = (start, cursorName);
-            while (!Directory.Exists(folder) && FolderEnumerator.ParentOf(folder) is { } parent)
-            {
-                name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-                folder = parent;
-            }
-            // ドライブごと消えた場合の起動フォルダ復帰は段7
-            return Directory.Exists(folder) ? (folder, name) : ((string Folder, string? Name)?)null;
-        });
-        // 応答しなければ今の表示のまま。待っている間に別のフォルダへ移った・開き直したなら、古い確認の結果は使わない（R-7）
-        if (await Task.WhenAny(climb, Task.Delay(EnumerationTimeout)) != climb) return;
-        if (IsDisposed || generation != _openGeneration || !PathEquals(start, _currentFolder)) return;
-        if (await climb is not { } result) return;
-        var (found, foundName) = result;
+    /// <summary>R-7・N-05: 移動と再表示の番号。</summary>
+    private readonly NavigationGate _nav = new();
 
-        // その場の再表示なら、カーソルとマークは列挙後に読み直す（keepCursor）。
-        // 遡った場合は消えたフォルダの名前に合わせ、マークは持ち越さない
-        await (foundName is null
-            ? OpenFolderAsync(found, record: false, keepCursor: true, revealCursor: revealCursor)
-            : OpenFolderAsync(found, foundName, record: false, restoreMarks: marks));
+    /// <summary>
+    /// まだ画面に出していない再表示の引数（カーソルの名前・マーク・カーソルを見せるか）。後から来た引数なしの再表示では消さない
+    /// （名前を変えた直後の移動が開けなくても、新しい名前にカーソルを置く）。どれかの表示が出たら捨てる。
+    /// </summary>
+    private (string? Cursor, IReadOnlySet<string>? Marks, bool Reveal) _reloadArgs;
+
+    private async Task ReloadAsync(int ticket)
+    {
+        var start = _currentFolder;
+        var (cursorName, marks, revealCursor) = _reloadArgs;
+        var handedOver = false;
+        try
+        {
+            // 6 章: カレントフォルダが消えたら、表示できる階層まで遡る（上限はドライブルート）。
+            // N-05: 存在の確認は背景で行う。自動更新のたびに通るので、UI スレッドで確かめると
+            // ネットワークやクラウドのフォルダでは返事を待つ間、画面と閉じるボタンまで止まっていた
+            var climb = Task.Run(() =>
+            {
+                var (folder, name) = (start, cursorName);
+                while (!Directory.Exists(folder) && FolderEnumerator.ParentOf(folder) is { } parent)
+                {
+                    name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+                    folder = parent;
+                }
+                // ドライブごと消えた場合の起動フォルダ復帰は段7
+                return Directory.Exists(folder) ? (folder, name) : ((string Folder, string? Name)?)null;
+            });
+            // 応答しなければ今の表示のまま。待っている間に別のフォルダへ移った・開き直したなら、古い確認の結果は使わない（R-7）
+            if (await Task.WhenAny(climb, Task.Delay(EnumerationTimeout)) != climb) return;
+            if (IsDisposed || !_nav.IsCurrent(ticket) || !PathEquals(start, _currentFolder)) return;
+            if (await climb is not { } result) return;
+            var (found, foundName) = result;
+
+            // その場の再表示なら、カーソルとマークは列挙後に読み直す（keepCursor）。
+            // 遡った場合は消えたフォルダの名前に合わせ、マークは持ち越さない
+            handedOver = true;
+            await (foundName is null
+                ? OpenFolderAsync(found, record: false, keepCursor: true, revealCursor: revealCursor, ticket: ticket)
+                : OpenFolderAsync(found, foundName, record: false, restoreMarks: marks, ticket: ticket));
+        }
+        finally { if (!handedOver) _nav.End(ticket, opened: false); }
+    }
+
+    /// <summary>開く前に終わった利用者の移動。待っている間に頼まれた再表示があれば行う。</summary>
+    private void EndMove(int ticket)
+    {
+        if (_nav.End(ticket, opened: false) && !IsDisposed) Reload();
     }
 
     /// <summary>
@@ -3304,24 +3328,31 @@ public sealed class MainForm : Form, IBookmarkHost
 
     private async Task GoHistoryAsync(string folder, bool record)
     {
-        var generation = _openGeneration;
-        // N-05: 履歴のフォルダはネットワークにあることがある。存在の確認は背景で行い、UI スレッドで待たない
-        var exists = Task.Run(() => Directory.Exists(folder));
-        if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists)
+        var ticket = _nav.BeginMove();
+        var handedOver = false;
+        try
         {
-            MessageBox.Show(this, $"{folder} が応答しません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            // N-05: 履歴のフォルダはネットワークにあることがある。存在の確認は背景で行い、UI スレッドで待たない
+            var exists = Task.Run(() => Directory.Exists(folder));
+            if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists)
+            {
+                if (_nav.IsCurrent(ticket))
+                    MessageBox.Show(this, $"{folder} が応答しません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (IsDisposed || !_nav.IsCurrent(ticket)) return;   // R-7: 待っている間に別の移動が始まった
+            if (!await exists)
+            {
+                // 存在しないフォルダは履歴から外す
+                _history.Forget(folder);
+                MessageBox.Show(this, $"{folder} は見つかりません。履歴から削除しました。",
+                    "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            handedOver = true;
+            await OpenFolderAsync(folder, record: record, ticket: ticket);
         }
-        if (IsDisposed || generation != _openGeneration) return;   // R-7: 待っている間に別の移動が始まった
-        if (!await exists)
-        {
-            // 存在しないフォルダは履歴から外す
-            _history.Forget(folder);
-            MessageBox.Show(this, $"{folder} は見つかりません。履歴から削除しました。",
-                "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
-        }
-        await OpenFolderAsync(folder, record: record);
+        finally { if (!handedOver) EndMove(ticket); }
     }
 
     /// <summary>R-39-4: カレントドライブのルートへ。他のドライブへは移動しない。</summary>
@@ -3347,22 +3378,25 @@ public sealed class MainForm : Form, IBookmarkHost
     /// </summary>
     private async Task OpenLastFolderOnAsync(string root)
     {
-        var target = root;
-        if (_settings.DriveFolders.TryGetValue(root, out var last))
+        var ticket = _nav.BeginMove();
+        var handedOver = false;
+        try
         {
-            var generation = _openGeneration;
-            // N-05: 存在の確認は背景で行う。応答しないネットワークドライブで UI スレッドを止めない
-            var exists = Task.Run(() => Directory.Exists(last));
-            // 応答しないドライブへは移らない。エラーも出さない（R-32 の運用。ルートを開けなかったときと同じ）
-            if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists) return;
-            if (IsDisposed || generation != _openGeneration) return;   // R-7: 待っている間に別の移動が始まった
-            if (await exists) target = last;
+            var target = root;
+            if (_settings.DriveFolders.TryGetValue(root, out var last))
+            {
+                // N-05: 存在の確認は背景で行う。応答しないネットワークドライブで UI スレッドを止めない
+                var exists = Task.Run(() => Directory.Exists(last));
+                // 応答しないドライブへは移らない。エラーも出さない（R-32 の運用。ルートを開けなかったときと同じ）
+                if (await Task.WhenAny(exists, Task.Delay(EnumerationTimeout)) != exists) return;
+                if (IsDisposed || !_nav.IsCurrent(ticket)) return;   // R-7: 待っている間に別の移動が始まった
+                if (await exists) target = last;
+            }
+            handedOver = true;
+            await OpenFolderAsync(target, ticket: ticket);
         }
-        await OpenFolderAsync(target);
+        finally { if (!handedOver) EndMove(ticket); }
     }
-
-    /// <summary>R-7: 最後に出した表示要求の番号。古い列挙の結果を捨てるために使う。</summary>
-    private int _openGeneration;
 
     /// <summary>今の一覧が、コマンドを始めたときのフォルダのものか（R-7）。違えばマークやカーソルに触らない。</summary>
     private bool StillIn(string folder) => PathEquals(folder, _currentFolder);
@@ -3406,13 +3440,30 @@ public sealed class MainForm : Form, IBookmarkHost
     /// </param>
     public async Task OpenFolderAsync(string folder, string? selectName = null, bool record = true,
                                       IReadOnlySet<string>? restoreMarks = null, bool keepCursor = false,
-                                      bool keepFocus = false, bool revealCursor = false, bool fromTree = false)
+                                      bool keepFocus = false, bool revealCursor = false, bool fromTree = false,
+                                      int? ticket = null)
+    {
+        // R-7: 遅いドライブの列挙が終わる前に次の要求が来ることがある。
+        // 古い方の結果を反映すると、表示とカレントフォルダ・監視先が食い違う。番号が無ければ利用者の移動
+        var number = ticket ?? _nav.BeginMove();
+        var opened = false;
+        try
+        {
+            opened = await OpenTicketAsync(number, folder, selectName, record, restoreMarks,
+                                           keepCursor, keepFocus, revealCursor, fromTree);
+        }
+        finally
+        {
+            if (_nav.End(number, opened) && !IsDisposed) Reload();
+        }
+    }
+
+    /// <returns>画面に出したら true</returns>
+    private async Task<bool> OpenTicketAsync(int ticket, string folder, string? selectName, bool record,
+        IReadOnlySet<string>? restoreMarks, bool keepCursor, bool keepFocus, bool revealCursor, bool fromTree)
     {
         // ドライブの切り替えは、開けなければ移動しないことで分かる。エラーは出さない（R-32 の運用）
         var quiet = FolderEnumerator.IsDriveRoot(folder);
-        // R-7: 遅いドライブの列挙が終わる前に次の要求が来ることがある。
-        // 古い方の結果を反映すると、表示とカレントフォルダ・監視先が食い違う
-        var generation = ++_openGeneration;
         IReadOnlyList<Entry> entries;
         try
         {
@@ -3426,20 +3477,22 @@ public sealed class MainForm : Form, IBookmarkHost
             // 走っているタスクは放置する。取り消しが要るなら列挙側を分割するしかない
             if (await Task.WhenAny(enumeration, Task.Delay(EnumerationTimeout)) != enumeration)
             {
-                if (!quiet)
+                // 後の移動を選んでいたら、前の失敗は知らせない
+                if (!quiet && _nav.IsCurrent(ticket))
                     MessageBox.Show(this, $"{folder} が応答しません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
             entries = await enumeration;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // 6 章: エラーを提示し、カレントフォルダは変更しない
-            if (!quiet) MessageBox.Show(this, ex.Message, "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            if (!quiet && _nav.IsCurrent(ticket))
+                MessageBox.Show(this, ex.Message, "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
 
-        if (generation != _openGeneration) return;   // R-7: 待っている間に新しい要求が来た
+        if (!_nav.IsCurrent(ticket)) return false;   // R-7: 待っている間に新しい要求が来た
 
         if (keepCursor)
         {
@@ -3454,12 +3507,14 @@ public sealed class MainForm : Form, IBookmarkHost
         // R-123: その場の再表示（keepCursor。自動更新・W・F5・ファイル操作のあと）では、見ている所を動かさない。
         // コマンドがカーソルを置く項目を決めた再表示（名前の変更・新規作成の直後）と、ソートの変更は、カーソルの項目を見せる
         Apply(folder, entries, selectName, record, restoreMarks, revealCursor: !keepCursor || revealCursor, fromTree);
+        _reloadArgs = default;   // 覚えた再表示は、この表示で済んだ
 
         // その場の再表示（keepCursor）ではフォーカスに触らない。
         // 自動更新もこの経路を通るので、`L` でドライブバーへ移った直後に
         // カレントフォルダが変化すると、300ms 後にフォーカスがリストへ戻され、
         // 続けて押したドライブ名の文字（`LI` で I:）が届かなくなっていた（V-06）
         if (!keepCursor && !keepFocus) _list.Focus();
+        return true;
     }
 
     /// <summary>オフスクリーン描画（--shot）用。列挙を同期で行う。</summary>
