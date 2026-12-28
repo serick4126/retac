@@ -306,9 +306,10 @@ public sealed class FileListView : Control
         new(ThumbnailBytes, b => (long)b.Width * b.Height * 4, b => b.Dispose());
     /// <summary>
     /// 作れなかった（最終の結果がサムネイル無し）鍵。世代をまたいで覚え、同じ（パス・大きさ・更新日時）を毎回要求し直さない。
+    /// クラウドにだけある間は作る要求を出さないので、手元に取り込まれたら別の鍵にする（取り込みでは大きさも更新日時も変わらない）。
     /// ponytail: 上限 4096 件。満ちたら全部忘れる（また 1 回ずつ問い合わせるだけ）。古い順に捨てる必要が出たら LRU にする。
     /// </summary>
-    private readonly HashSet<(string Path, int Size, DateTime Modified)> _noThumbnail = [];
+    private readonly HashSet<(string Path, int Size, DateTime Modified, bool Cloud)> _noThumbnail = [];
     private const int NoThumbnailCap = 4096;
 
     /// <summary>今の一覧の印の番号（パス → 番号）。世代が変わったら捨てる（同期状態は読み直しで変わりうる）。</summary>
@@ -353,11 +354,13 @@ public sealed class FileListView : Control
             var entry = _state.Entries[index];
             if (entry.IsParent) continue;
             var key = (entry.FullPath, size, entry.LastWriteTime);
-            var wantsThumbnail = WantsThumbnail(entry) && !_noThumbnail.Contains(key) && !_thumbnails.TryGet(key, out _);
+            var cloud = CloudFiles.IsPlaceholder(entry.Attributes);
+            var wantsThumbnail = WantsThumbnail(entry) && !_noThumbnail.Contains((entry.FullPath, size, entry.LastWriteTime, cloud))
+                && !_thumbnails.TryGet(key, out _);
             var wantsOverlay = overlays && !_overlays.ContainsKey(entry.FullPath);
             if (!wantsThumbnail && !wantsOverlay) continue;
             result.Add(new ImageRequest(ImageGeneration, entry.FullPath, size, wantsThumbnail, wantsOverlay,
-                CloudFiles.IsPlaceholder(entry.Attributes), entry.Kind != EntryKind.File, entry.LastWriteTime));
+                cloud, entry.Kind != EntryKind.File, entry.LastWriteTime));
         }
         return result;
     }
@@ -405,7 +408,7 @@ public sealed class FileListView : Control
         {
             // 最終の結果だけ覚える。非クラウドの 1 段目（Overlay 付き）の null は、まだ 2 段目で作れるので覚えない
             if (_noThumbnail.Count >= NoThumbnailCap) _noThumbnail.Clear();
-            _noThumbnail.Add((request.FullPath, request.Size, request.Modified));
+            _noThumbnail.Add((request.FullPath, request.Size, request.Modified, request.Cloud));
         }
         if (result.Thumbnail is null && !overlayChanged) return;   // 描きが変わらないものは描き直さない
         if (!_indexOfPath.TryGetValue(request.FullPath, out var index)) return;

@@ -48,4 +48,18 @@ public class PreviewTests
         Assert.False(ReTAC.Shell.PreviewMouseBlocker.ShouldBlock(ref blocked, LDown, 0, () => false));
         Assert.False(ReTAC.Shell.PreviewMouseBlocker.ShouldBlock(ref blocked, LUp, 0, () => true));
     }
+
+    [Fact]
+    public void 対象が無くなったら前のファイルの結果を捨てる()
+    {
+        using var view = new PreviewView();
+        view.SetTarget(@"C:\retac-test-" + Guid.NewGuid().ToString("N"), immediate: true);
+        var before = view.Generation;
+
+        view.SetTarget(null, immediate: true);   // カーソルがフォルダや親フォルダの行へ移った
+        var image = new System.Drawing.Bitmap(4, 4);
+        view.Fallback(before, @"C:\old", new ReTAC.Shell.PreviewFallback(false, image));
+
+        Assert.Throws<ArgumentException>(() => image.Width);   // 前のファイルの結果は使わずに解放する
+    }
 }

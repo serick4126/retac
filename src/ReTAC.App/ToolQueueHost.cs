@@ -11,10 +11,7 @@ namespace ReTAC.App;
 /// </summary>
 internal static class ToolQueueHost
 {
-    private static readonly object Gate = new();
-    private static Process? _running;
-    private static LaunchRequest? _runningRequest;
-    private static bool _killRequested;
+    private static readonly RunningTool Running = new();
 
     public static ExternalToolQueue Queue { get; } = new(RunAsync);
 
@@ -37,20 +34,16 @@ internal static class ToolQueueHost
         // 既に動いているアプリへ処理を渡して終わるもの（DDE など）はプロセスが返らない。終わったものとして進む
         if (process is null) return new RunOutcome(0);
 
-        lock (Gate)
-        {
-            _running = process;
-            _runningRequest = request;
-            _killRequested = false;
-        }
+        Running.Start(process, request);
         try
         {
             await process.WaitForExitAsync().ConfigureAwait(false);
-            lock (Gate) return new RunOutcome(ExitCodeOf(process), _killRequested);
+            var code = ExitCodeOf(process);
+            return new RunOutcome(code, Running.End(process));
         }
         finally
         {
-            lock (Gate) { _running = null; _runningRequest = null; }
+            Running.End(process);
             process.Dispose();
         }
     }
@@ -76,12 +69,7 @@ internal static class ToolQueueHost
     /// <returns>終了させられなかったときの理由。終了させた・動いていない・確認した対象がもう動いていないなら null</returns>
     public static string? KillRunning(LaunchRequest request)
     {
-        Process? process;
-        lock (Gate)
-        {
-            if (_running is null || !ReferenceEquals(_runningRequest, request)) return null;
-            process = _running;
-        }
+        if (Running.Find(request) is not { } process) return null;
 
         // 子プロセスをたどって終わらせるので時間がかかりうる。ロックの外で行う
         try
@@ -91,21 +79,22 @@ internal static class ToolQueueHost
             // 既に Dispose していると ObjectDisposedException になりうる
             if (process.HasExited) return null;
 
-            lock (Gate) _killRequested = true;
+            // 調べている間に次の 1 件へ進んでいたら、何もしない
+            if (!Running.TryMarkKill(process)) return null;
             process.Kill(entireProcessTree: true);
             return null;
         }
         catch (Exception ex) when (ex is Win32Exception or AggregateException)
         {
             // ツールが自分で管理者権限に昇格していると、通常の権限の ReTAC からは終了できない
-            lock (Gate) _killRequested = false;
+            Running.UnmarkKill(process);
             return ex.Message;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
         {
             // 押す間に自然に終わっていた、または RunAsync の finally が既に Dispose していた。
-            // どちらも強制終了として数えない。次の 1 件の KillRunning まで _killRequested を残さない
-            lock (Gate) _killRequested = false;
+            // どちらも強制終了として数えない
+            Running.UnmarkKill(process);
             return null;
         }
     }

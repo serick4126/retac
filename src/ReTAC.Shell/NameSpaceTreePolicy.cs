@@ -75,6 +75,10 @@ public static class NameSpaceTreePolicy
     internal static bool ShouldReissueExpand(bool expanded, long requestedAt, long now, long interval, bool alreadyReissued) =>
         !expanded && !alreadyReissued && requestedAt != 0 && now - requestedAt >= interval;
 
+    /// <summary>R-97-2: 辿り終えたフォルダが、今も待っている要求か（途中で替わった・取り消されたら違う）。</summary>
+    public static bool IsStillWanted(string? pending, string path) =>
+        string.Equals(pending, path, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// R-97-5: 選び終えたときに左端・中央付近へ合わせるかは、移動の起点だけで決める。
     /// ツリーからの移動でも、例外として出す枝が変わればルートを入れ直す（rebuilt）。それを理由に合わせると、

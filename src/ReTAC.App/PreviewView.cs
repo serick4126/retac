@@ -35,6 +35,7 @@ public sealed class PreviewView : UserControl
     /// <summary>今表示している・読んでいる対象。同じ対象での再表示（自動更新）では読み直さない。</summary>
     private string? _loadedPath;
     private int _generation;
+    internal int Generation => _generation;
     private (PreviewSession Session, Panel Host)? _shown;
     private (PreviewSession Session, Panel Host, int Generation)? _pending;
     private bool _pendingIsText;
@@ -142,13 +143,14 @@ public sealed class PreviewView : UserControl
         ReleasePending();
         ReleaseShown();   // 新しい対象を読み始めるときに前のハンドラーを終える（§6）
         _loadedPath = path;
+        // 対象が無いときも番号を進める。前のファイルを調べている途中の結果が、後から出ないように
+        var generation = ++_generation;
         if (path is null)
         {
             SetStatus(NoTargetText);
             return;
         }
         SetStatus("");
-        var generation = ++_generation;
         _loading.Start();   // 読込中の表示は要求の処理開始から数える（技術ゲート）
         if (PreviewSession.FindHandler(path) is { } clsid)
         {
@@ -159,7 +161,7 @@ public sealed class PreviewView : UserControl
         PreviewFallback.Resolve(path, _area.ClientSize, result => Post(() => Fallback(generation, path, result)));
     }
 
-    private void Fallback(int generation, string path, PreviewFallback result)
+    internal void Fallback(int generation, string path, PreviewFallback result)
     {
         if (generation != _generation)
         {

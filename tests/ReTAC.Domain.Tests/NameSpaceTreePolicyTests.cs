@@ -134,4 +134,13 @@ public class NameSpaceTreePolicyTests
         Assert.Equal(expected,
             NameSpaceTreePolicy.ShouldHoldForAutoExpand(selectionPending, selectedPath, addedPath, selectedExpanded));
     }
+
+
+    [Fact]
+    public void 待っている要求が替わっていたら選び終えたことにしない()
+    {
+        Assert.True(NameSpaceTreePolicy.IsStillWanted(@"C:\a", @"C:\A"));
+        Assert.False(NameSpaceTreePolicy.IsStillWanted(@"C:\b", @"C:\a"));
+        Assert.False(NameSpaceTreePolicy.IsStillWanted(null, @"C:\a"));   // 取り消された
+    }
 }

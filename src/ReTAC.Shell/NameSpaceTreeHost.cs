@@ -618,6 +618,13 @@ public sealed class NameSpaceTreeHost : IDisposable
             return;
         }
 
+        // 辿っている間に別のフォルダが頼まれていたら、その要求を消さずに続きを予約する
+        if (!NameSpaceTreePolicy.IsStillWanted(_pendingSelectionPath, path))
+        {
+            ScheduleSelectionContinuation("superseded-during-continuation");
+            return;
+        }
+
         // R-97-5: 途中の段を辿る間のスクロールは今までどおりで、選択と展開の復元を終えたここで 1 回だけ合わせる。
         // 一覧の側から移ったときは今のフォルダも 1 段開く。開かないとサブフォルダが見えず、移った意味が薄い
         // （ツリーからの移動では開かない。クリックした行の下が勝手に広がるのは、エクスプローラーとも違う）

@@ -11,7 +11,8 @@ namespace ReTAC.App;
 /// </summary>
 /// <param name="owner">この窓宛てのメッセージだけを扱う。</param>
 /// <param name="press">割り当てを実行する。割り当てが無ければ false を返すこと。</param>
-public sealed class MouseButtonFilter(Form owner, Func<ushort, bool> press) : IMessageFilter
+/// <param name="isOwn">この窓宛てかの判定。テストだけが差し替える（ハンドルを作らずに確かめる）。</param>
+public sealed class MouseButtonFilter(Form owner, Func<ushort, bool> press, Func<nint, bool>? isOwn = null) : IMessageFilter
 {
     private const int WmMButtonDown = 0x0207;
     private const int WmMButtonUp = 0x0208;
@@ -20,8 +21,8 @@ public sealed class MouseButtonFilter(Form owner, Func<ushort, bool> press) : IM
     private const int WmXButtonUp = 0x020C;
     private const int WmXButtonDblClk = 0x020D;
 
-    /// <summary>押下を握ったボタン。0 なら握っていない。</summary>
-    private ushort _pressed;
+    /// <summary>押下を握っているボタン。横の 2 つは重ねて押せるので、1 つずつ覚える。</summary>
+    private readonly HashSet<ushort> _pressed = [];
 
     public bool PreFilterMessage(ref Message m)
     {
@@ -32,16 +33,14 @@ public sealed class MouseButtonFilter(Form owner, Func<ushort, bool> press) : IM
         {
             // 2 打目（DBLCLK）も 1 回の押下として扱う。「戻る」を素早く 2 回押したら 2 つ戻る
             case WmMButtonDown or WmXButtonDown or WmMButtonDblClk or WmXButtonDblClk:
-                if (!IsOwn(m.HWnd) || !press(button)) return false;
-                _pressed = button;
+                if (!(isOwn ?? IsOwn)(m.HWnd) || !press(button)) return false;
+                _pressed.Add(button);
                 return true;
 
             // 押下を握ったボタンの UP を DefWindowProc へ渡すと、Windows が WM_APPCOMMAND
             // （APPCOMMAND_BROWSER_BACKWARD など）を重ねて送る。放置すると「戻る」が二重に走る
             case WmMButtonUp or WmXButtonUp:
-                if (_pressed != button) return false;
-                _pressed = 0;
-                return true;
+                return _pressed.Remove(button);
 
             default:
                 return false;

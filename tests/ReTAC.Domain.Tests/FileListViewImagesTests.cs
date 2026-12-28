@@ -246,7 +246,7 @@ public class FileListViewImagesTests
     {
         using var list = new FileListView { Size = new Size(600, 400) };
         list.SetView(FileViewMode.LargeIcons, new FileViewSettings { Common = new() { ShowOverlays = false } }, new Dictionary<string, int?>(), SortOrder.Default);
-        list.SetEntries(Files(1));
+        list.SetEntries([Files(1)[0] with { Attributes = (FileAttributes)0x00400020 }]);
         list.DeliverImage(new ImageResult(Stage(list, cloud: true), null, 0));
         Assert.Empty(list.BuildImageRequests());
     }
@@ -261,5 +261,19 @@ public class FileListViewImagesTests
         Assert.Equal(0, list.InvalidatedItems);
         list.DeliverImage(new ImageResult(Stage(list, overlay: true), null, 2));   // 印が変わった
         Assert.Equal(1, list.InvalidatedItems);
+    }
+
+    [Fact]
+    public void クラウドの項目が手元に取り込まれたらサムネイルを取り直す()
+    {
+        using var list = View(FileViewMode.LargeIcons);
+        var cloud = TestEntries.File("a.jpg") with { Attributes = (FileAttributes)0x00400020 };
+        list.SetEntries([cloud]);
+        list.DeliverImage(new ImageResult(list.BuildImageRequests()[0], null, 0));   // 手元に無いので作れない
+        Assert.DoesNotContain(list.BuildImageRequests(), r => r.Thumbnail);
+
+        list.SetEntries([cloud with { Attributes = FileAttributes.Archive }]);   // 取り込まれた（大きさも更新日時も同じ）
+
+        Assert.True(list.BuildImageRequests()[0].Thumbnail);
     }
 }

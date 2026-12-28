@@ -30,4 +30,22 @@ public class MouseButtonFilterTests
         Assert.Equal(Vk.XButton1, MouseButtonFilter.ButtonOf(0x020B, 0x0001_0004));
         Assert.Equal(Vk.XButton2, MouseButtonFilter.ButtonOf(0x020B, 0x0002_0028));
     }
+
+
+    [Fact]
+    public void 横のボタンを重ねて押しても両方の離すを止める()
+    {
+        var filter = new MouseButtonFilter(null!, _ => true, _ => true);
+        bool Send(int msg, int button)
+        {
+            var message = System.Windows.Forms.Message.Create(0, msg, button << 16, 0);
+            return filter.PreFilterMessage(ref message);
+        }
+
+        Assert.True(Send(0x020B, 1));
+        Assert.True(Send(0x020B, 2));
+        Assert.True(Send(0x020C, 1));
+        Assert.True(Send(0x020C, 2));
+        Assert.False(Send(0x020C, 2));   // 押していないボタンの離すは通す
+    }
 }
