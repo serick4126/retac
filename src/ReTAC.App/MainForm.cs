@@ -697,7 +697,7 @@ public sealed class MainForm : Form, IBookmarkHost
         CommandId.OpenCursorFolderInNewWindow => OpenCursorFolderInNewWindowCommand(),
         CommandId.ShowContextMenu => ShowShellContextMenu(_list.PointToScreen(_list.PopupAnchor())),
         CommandId.ShowFolderBackgroundMenu => ShowFolderBackgroundMenu(_list.PointToScreen(_list.PopupAnchor())),
-        CommandId.Refresh => Reload(),
+        CommandId.Refresh => RefreshByHand(),
         CommandId.QuickAccessSettings => ShowSettings(SettingsPage.QuickAccess),
         CommandId.QuickAccessAdd => AddCurrentToQuickAccess(),
         CommandId.GoBack => GoHistory(_history.Step(-1, _currentFolder), record: false),
@@ -2771,6 +2771,7 @@ public sealed class MainForm : Form, IBookmarkHost
         // R-46-4: カーソル位置のエントリ名をプリセット。親フォルダ項目なら空のまま
         var preset = _list.State.Cursor is { IsParent: false } cursor ? cursor.Name : "";
 
+        var folder = _currentFolder;   // R-7: ダイアログの間に移動が終わっても、始めたフォルダで実行する
         using var dialog = new RunDialog(preset, _commandHistory);
         if (dialog.ShowDialog(this) != DialogResult.OK || dialog.CommandLine.Length == 0) return true;
 
@@ -2781,7 +2782,7 @@ public sealed class MainForm : Form, IBookmarkHost
             Process.Start(new ProcessStartInfo(commandLine)
             {
                 UseShellExecute = true,
-                WorkingDirectory = _currentFolder,
+                WorkingDirectory = folder,
                 WindowStyle = dialog.WindowStyle,
             });
         }
@@ -2804,10 +2805,10 @@ public sealed class MainForm : Form, IBookmarkHost
             "ReTAC", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
     }
 
-    /// <summary>統合した設定画面（R-102-2）。6 つの旧コマンドと、新しい「設定」「ファイルビューの設定」コマンドの共通の入口。</summary>
     /// <summary>R-102-3: 設定画面は ReTAC 全体で 1 つ。2 つ開くと、後の確定が先の確定を消し、外部ツールの番号も重なる。</summary>
     private static SettingsDialog? s_settings;
 
+    /// <summary>統合した設定画面（R-102-2）。6 つの旧コマンドと、新しい「設定」「ファイルビューの設定」コマンドの共通の入口。</summary>
     private bool ShowSettings(SettingsPage page)
     {
         if (s_settings is { Owner: { } owner })
@@ -3066,6 +3067,16 @@ public sealed class MainForm : Form, IBookmarkHost
         return true;
     }
 
+    /// <summary>
+    /// `W`・`F5`。監視も付け直す。見ているフォルダが外で名前を変えられ、同じ名前で作り直されると、
+    /// 監視は前のフォルダに付いたままで、エラーも届かない（R-23）。
+    /// </summary>
+    private bool RefreshByHand()
+    {
+        _watchedFolder = null;   // 今の監視は、次の表示が付け直すまで残す（読めずに終わっても、自動更新は続く）
+        return Reload();
+    }
+
     /// <summary>R-7・N-05: 移動と再表示の番号。</summary>
     private readonly NavigationGate _nav = new();
 
@@ -3126,13 +3137,14 @@ public sealed class MainForm : Form, IBookmarkHost
     /// </summary>
     private bool DirectJumpInDialog()
     {
+        var folder = _currentFolder;   // R-7: 相対パスの基準は、ダイアログを開いたときのフォルダ
         using var dialog = new PathInputDialog(
             "ダイレクトジャンプ",
             heading: "",
-            preset: _currentFolder,
+            preset: folder,
             _history,
             _quickAccess,
-            _currentFolder,
+            folder,
             acceptText: "ジャンプ(&J)",
             secondaryText: "開く(&O)",
             hints:
@@ -3145,7 +3157,7 @@ public sealed class MainForm : Form, IBookmarkHost
         if (dialog.ShowDialog(this) != DialogResult.OK) return true;
 
         // R-61 / R-87: 相対パスはカレントフォルダ基準。ファイルのパスはそのフォルダへ移ってカーソルを合わせる
-        if (JumpInput.Decide(_currentFolder, dialog.Path, Directory.Exists, File.Exists, Environment.GetEnvironmentVariable) is not { } target)
+        if (JumpInput.Decide(folder, dialog.Path, Directory.Exists, File.Exists, Environment.GetEnvironmentVariable) is not { } target)
         {
             // R-48: 誤りでも操作は中止せず、入力しなおせるように出し直す
             MessageBox.Show(this, $"{dialog.Path} は見つかりません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -3596,7 +3608,7 @@ public sealed class MainForm : Form, IBookmarkHost
         _ = StartWatchingAsync(folder, generation);
     }
 
-    /// <summary>監視が付いている・作りかけのフォルダ。無ければ null（次の表示で付け直す）。</summary>
+    /// <summary>監視が付いている・作りかけのフォルダ。無いとき・付け直したいときは null（次の表示で付け直す）。</summary>
     private string? _watchedFolder;
 
     private async Task StartWatchingAsync(string folder, int generation)
