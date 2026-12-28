@@ -104,14 +104,16 @@ public sealed class SettingsDialog : Form
         foreach (var page in _pages.Values) page.PerformLayout();
 
         // ListView の列幅は PerformAutoScale では拡大されないため、AutoScaleMode を当てた直後と
-        // DpiChanged のたびに決め直す（モニターをまたいで移動したときのため）
-        keyAssignPage.ApplyDpi(DeviceDpi);
-        quickAccessPage.ApplyDpi(DeviceDpi);
-        DpiChanged += (_, _) =>
+        // DpiChanged のたびに決め直す（モニターをまたいで移動したときのため）。起動後に拡大率が変わっていると、
+        // DPI は窓ができたときに決まり、DpiChanged は来ない（R-66-5）
+        void ApplyColumns()
         {
             keyAssignPage.ApplyDpi(DeviceDpi);
             quickAccessPage.ApplyDpi(DeviceDpi);
-        };
+        }
+        ApplyColumns();
+        DpiChanged += (_, _) => ApplyColumns();
+        HandleCreated += (_, _) => ApplyColumns();
 
         SelectPage(initial);
 

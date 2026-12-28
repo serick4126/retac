@@ -178,6 +178,7 @@ public sealed class MainForm : Form, IBookmarkHost
         _leftPanel.ShowView(_settings.LeftPanelView, LeftPanelViewControl(_settings.LeftPanelView));
         CreateMenu();
         RebuildBookmarkBar();
+        _builtDpi = DeviceDpi;
         _bookmarkBar.Visible = _bookmarkBarShown;
         ApplyTopRow();   // ArrangeDocks が _menu を並べるので、メニューを足した後
         if (_leftPanelShown) _centralDisplay.ShowLeft(_leftPanel);
@@ -1756,6 +1757,42 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    /// <summary>メニューとブックマークバーを組んだときの DPI。</summary>
+    private int _builtDpi;
+
+    /// <summary>
+    /// R-66-5: ウィンドウの大きさは、Windows が計算した比例の値を使う。
+    /// 既定では、AutoScaleMode を持たないフォームは「今の大きさのまま」と答え、中身だけが大きくなる。
+    /// </summary>
+    protected override bool OnGetDpiScaledSize(int deviceDpiOld, int deviceDpiNew, ref Size desiredSize) => false;
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        // 知らせの途中では、子の DPI がそろっていない。開いているメニューをその処理の中で捨てないためにも、後に回す
+        BeginInvoke(ApplyDpi);
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        ApplyDpi();   // 起動後に拡大率が変わっていると、DPI は窓ができたときに決まり、変更の知らせは来ない
+        base.OnLoad(e);
+    }
+
+    /// <summary>R-66 / R-66-5: 組んだときの大きさを持ち続けるもの（メニュー・ブックマークのアイコン）を今の DPI で組み直す。ほかの部品は自分で直す。</summary>
+    private void ApplyDpi()
+    {
+        if (IsDisposed || _builtDpi == DeviceDpi) return;   // 続けて変わったときは、最後の 1 回だけ
+        foreach (var item in _menu.Items.OfType<ToolStripMenuItem>()) item.HideDropDown();
+        RebuildMenu();
+        RebuildBookmarkBar();
+        _bookmarkBar.SetRowHeight(_topRow.RowHeight, _topRow.SideMargin);   // 上部の行の高さが変わらなくても、余白は変わる
+        // 表示していないビューは、このウィンドウの子ではないので知らせが届かない
+        foreach (var kind in Enum.GetValues<LeftPanelViewKind>())
+            if (LeftPanelViewControl(kind) is var view && view.DeviceDpi != DeviceDpi) DpiMessages.Send(view, DeviceDpi);
+        _builtDpi = DeviceDpi;
     }
 
     protected override void OnHandleCreated(EventArgs e)

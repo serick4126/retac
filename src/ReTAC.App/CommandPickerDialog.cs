@@ -36,6 +36,7 @@ public sealed class CommandPickerDialog : Form
         ClientSize = new Size(434, 446);
 
         _commands.Columns.Add("コマンド", 380 * DeviceDpi / 96);   // 列幅は AutoScaleMode.Dpi の対象外（R-66）
+        DpiColumns.Follow(_commands);
         CommandCatalog.Fill(_commands, "", tools, includeUnassigned: false);
         _filter.TextChanged += (_, _) => CommandCatalog.Fill(_commands, _filter.Text, tools, includeUnassigned: false);
         _commands.DoubleClick += (_, _) => { if (Selected is not null) { DialogResult = DialogResult.OK; Close(); } };

@@ -68,6 +68,8 @@ public sealed class PromptSettingsDialog : Form
         _argumentList.Columns.Add("種類", Scaled(60));
         _argumentList.Columns.Add("内容", Scaled(320));
         _argumentList.Columns.Add("印", Scaled(60));
+        DpiColumns.Follow(_itemList);
+        DpiColumns.Follow(_argumentList);
 
         var items = new GroupBox { Text = "表示する項目（表示順）", Bounds = new Rectangle(14, 46, 612, 182) };
         items.Controls.AddRange([_itemList, _itemAdd, _itemEdit, _itemDelete, _itemUp, _itemDown]);

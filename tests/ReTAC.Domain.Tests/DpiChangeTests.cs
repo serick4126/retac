@@ -14,6 +14,7 @@ namespace ReTAC.Domain.Tests;
 /// R-66 / R-66-5: 開いたままの拡大率の変更。Windows の設定は変えず、届くのと同じメッセージを送って再現する
 /// （WinForms はメッセージに入っている dpi を先に読む）。窓は作るが、画面には出さない。
 /// </summary>
+[Collection(nameof(DpiChangeTests))]
 public class DpiChangeTests
 {
     [DllImport("user32.dll")]
@@ -30,11 +31,12 @@ public class DpiChangeTests
         Assert.NotEqual(0, SetThreadDpiAwarenessContext(-4));   // PerMonitorV2。testhost は DPI 非対応なので、このスレッドだけ変える
         // WinForms は、対応しているかを最初に触れたスレッドで決めて覚える。ほかのテストが先に走ると非対応になるので、ここで立てる。
         // 立てても、実際に働くのは上の設定をしたスレッドだけ
-        var scale = typeof(Control).Assembly.GetReferencedAssemblies().Select(Assembly.Load)
-            .Select(a => a.GetType("System.Windows.Forms.ScaleHelper")).First(t => t is not null)!;
-        scale.GetField("s_processPerMonitorAware", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, true);
+        ScaleHelper().GetField("s_processPerMonitorAware", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, true);
         action();
     });
+
+    private static Type ScaleHelper() => typeof(Control).Assembly.GetReferencedAssemblies().Select(Assembly.Load)
+        .Select(a => a.GetType("System.Windows.Forms.ScaleHelper")).First(t => t is not null)!;
 
     private static Form Host(params Control[] controls)
     {
@@ -277,4 +279,154 @@ public class DpiChangeTests
         RecreateHandle(view);
         Assert.Equal(16 * dpi / 96, view.ImageList!.ImageSize.Width);
     });
+
+    // ---- 主ウィンドウ --------------------------------------------------------
+
+    /// <summary>設定を保存しないよう、閉じずに破棄する。左パネルは、シェルの部品を使わないビューだけを出す。</summary>
+    private static MainForm Main()
+    {
+        var form = new MainForm(settings: new AppSettings { ShowLeftPanel = true, LeftPanelView = LeftPanelViewKind.Preview })
+        {
+            ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000),
+        };
+        CreateHandles(form);
+        return form;
+    }
+
+    private static T? Find<T>(Control root) where T : Control =>
+        root.Controls.Cast<Control>().Select(c => c as T ?? Find<T>(c)).FirstOrDefault(c => c is not null);
+
+    [Fact]
+    public void 主ウィンドウは拡大率が変わるとメニューとブックマークバーを組み直し元に戻る() => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var (dpi, menu) = (form.DeviceDpi, form.MainMenuStrip!);
+        var bar = Find<BookmarkBar>(form)!;
+        var (icon, barHeight, menuHeight) = (bar.ImageScalingSize.Width, bar.Height, menu.Height);
+
+        ChangeDpi(form, dpi * 2);
+        Application.DoEvents();
+        Assert.NotSame(menu, form.MainMenuStrip);
+        Assert.True(menu.IsDisposed);
+        Assert.Equal(16 * dpi * 2 / 96, bar.ImageScalingSize.Width);
+        Assert.All(bar.Items.Cast<ToolStripItem>().Where(i => i.Image is not null), i => Assert.Equal(16 * dpi * 2 / 96, i.Image!.Width));
+        Assert.InRange((double)bar.Height / barHeight, 1.7, 2.3);
+
+        ChangeDpi(form, dpi);
+        Application.DoEvents();
+        Assert.Equal((icon, barHeight, menuHeight), (bar.ImageScalingSize.Width, bar.Height, form.MainMenuStrip!.Height));
+    });
+
+    [Fact]
+    public void 続けて変わったときは最後の拡大率で一度だけ組み直す() => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var (dpi, menu) = (form.DeviceDpi, form.MainMenuStrip);
+
+        ChangeDpi(form, dpi * 2);
+        ChangeDpi(form, dpi);
+        Application.DoEvents();
+
+        Assert.Same(menu, form.MainMenuStrip);   // 元に戻ったので、組み直すものが無い
+        Assert.Equal(16 * dpi / 96, Find<BookmarkBar>(form)!.ImageScalingSize.Width);
+    });
+
+    [Fact]
+    public void 隠れている左パネルのビューにも拡大率の変更が届く() => RunPerMonitor(() =>
+    {
+        using var form = Main();
+        var dpi = form.DeviceDpi;
+        var panel = Find<LeftPanel>(form)!;
+        var hidden = panel.CurrentView;
+        panel.ShowView(LeftPanelViewKind.Preview, new Panel());   // プレビューを外す。窓は残る
+        Assert.True(hidden.IsHandleCreated);
+
+        ChangeDpi(form, dpi * 2);
+        Application.DoEvents();
+
+        Assert.Equal(dpi * 2, hidden.DeviceDpi);
+    });
+
+    /// <summary>Windows が比例の大きさを使うのは、0 を返したときだけ。</summary>
+    [Fact]
+    public void ウィンドウの大きさは拡大率に比例させる() => RunPerMonitor(() =>
+    {
+        const uint WM_GETDPISCALEDSIZE = 0x02E4;
+        using var form = Main();
+        var size = new Rect();
+        Assert.Equal(0, SendMessage(form.Handle, WM_GETDPISCALEDSIZE, form.DeviceDpi * 2, ref size));
+    });
+
+    // ---- 拡大率が変わった後に開いた画面 ----------------------------------------
+
+    /// <summary>
+    /// プロセスを起動したときの拡大率だけを変える。作るときはその値、窓ができたときに本物の値になる。
+    /// プロセス全体の値なので、このクラスはほかのテストと同時に走らせない。
+    /// </summary>
+    private static void StartedAt(int dpi, Action action)
+    {
+        var property = ScaleHelper().GetProperty("InitialSystemDpi", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var before = property.GetValue(null);
+        property.SetValue(null, dpi);
+        try { action(); }
+        finally { property.SetValue(null, before); }
+    }
+
+    [Fact]
+    public void 変わった後に開いた主ウィンドウも今の拡大率で組む() => RunPerMonitor(() => StartedAt(192, () =>
+    {
+        using var form = Main();
+        typeof(MainForm).GetMethod("OnLoad", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [EventArgs.Empty]);
+
+        var size = 16 * form.DeviceDpi / 96;
+        var bar = Find<BookmarkBar>(form)!;
+        Assert.All(bar.Items.Cast<ToolStripItem>().Where(i => i.Image is not null), i => Assert.Equal(size, i.Image!.Width));
+        using var measure = new TextMeasure(DpiFont.Create(Theme.Default.FontFamily, Theme.Default.FontSize, form.DeviceDpi), form.DeviceDpi);
+        Assert.Equal(measure.Width("0"), Find<FileListView>(form)!.ZeroWidth);
+        Assert.Equal(Theme.Default.LeftPanelFontSize * form.DeviceDpi / 72f, Find<LeftPanel>(form)!.Font.Size, 0.01f);
+    }));
+
+    [Fact]
+    public void 変わった後に開いた設定画面は起動し直したときと同じ大きさで崩れない() => RunPerMonitor(() =>
+    {
+        var settings = new AppSettings();
+        SettingsDialog Dialog() => new(SettingsDraft.From(settings, settings.ToKeyMap(), Theme.Default, new QuickAccessList(_ => null)),
+            SettingsPage.Environment, @"C:\", _ => true);
+        int[] Columns(SettingsDialog d) => [.. d.Controls.OfType<UserControl>().SelectMany(p => p.Controls.OfType<ListView>())
+            .SelectMany(l => l.Columns.Cast<ColumnHeader>()).Select(c => c.Width)];
+        int[] columns;
+        Size expected = default;
+        using (var normal = Dialog()) { CreateHandles(normal); (expected, columns) = (normal.ClientSize, Columns(normal)); }
+        StartedAt(192, () =>
+        {
+            using var dialog = Dialog();
+            CreateHandles(dialog);
+            // 枠とタイトルバーも含めた大きさで拡大されるので、中身は少し広くなる。狭くなると切れる
+            Assert.InRange(dialog.ClientSize.Width, expected.Width, expected.Width + 12);
+            Assert.InRange(dialog.ClientSize.Height, expected.Height, expected.Height + SystemInformation.CaptionHeight);
+            Assert.Equal(columns, Columns(dialog));
+            foreach (var page in dialog.Controls.OfType<UserControl>())
+                Assert.True(page.Right <= dialog.ClientSize.Width && page.Bottom <= dialog.ClientSize.Height, page.GetType().Name);
+        });
+    });
+
+    [Fact]
+    public void 一覧の列幅は窓ができたときも開いたまま変わったときも合わせる() => RunPerMonitor(() => StartedAt(192, () =>
+    {
+        using var list = new ListView { View = View.Details };
+        list.Columns.Add("名前", 150 * list.DeviceDpi / 96);   // ダイアログの作り方。このときは起動時の拡大率
+        DpiColumns.Follow(list);
+        using var form = Host(list);
+        var dpi = list.DeviceDpi;
+        Assert.Equal(150 * dpi / 96, list.Columns[0].Width);
+
+        ChangeDpi(form, dpi * 2);
+        Assert.Equal(150 * dpi * 2 / 96, list.Columns[0].Width);
+
+        ChangeDpi(form, dpi);
+        Assert.Equal(150 * dpi / 96, list.Columns[0].Width);
+    }));
 }
+
+[CollectionDefinition(nameof(DpiChangeTests), DisableParallelization = true)]
+public class DpiChangeCollection;

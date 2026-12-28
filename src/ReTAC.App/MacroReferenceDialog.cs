@@ -43,6 +43,7 @@ public sealed class MacroReferenceDialog : Form
 
         _entries.Columns.Add("説明", Scaled(580));
         _entries.Columns.Add("挿入する文字", Scaled(310));
+        DpiColumns.Follow(_entries);
 
         var groups = new Dictionary<string, ListViewGroup>();
         foreach (var entry in MacroCatalog.For(usage))

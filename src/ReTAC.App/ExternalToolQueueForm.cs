@@ -48,6 +48,7 @@ public sealed class ExternalToolQueueForm : Form
         _items.Columns.Add("ツール", Scaled(150));
         _items.Columns.Add("対象", Scaled(250));
         _items.Columns.Add("状態", Scaled(170));
+        DpiColumns.Follow(_items);
 
         var close = new Button { Text = "閉じる", DialogResult = DialogResult.Cancel, Bounds = new Rectangle(524, 352, 90, 28) };
         close.Click += (_, _) => Close();
