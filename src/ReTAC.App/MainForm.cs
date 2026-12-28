@@ -987,37 +987,46 @@ public sealed class MainForm : Form, IBookmarkHost
 
         var what = paths.Count == 1 ? DisplayName(paths[0]) : $"{paths.Count} 個の項目";
         var verb = moving ? "移動" : "コピー";
+        // R-7: ダイアログを開いている間に移動が終わりうるので、基準は始めたときのフォルダ
+        var folder = _currentFolder;
 
-        using var dialog = new PathInputDialog(
-            $"ファイルの{verb}",
-            heading: $"{what} の{verb}先は？",
-            preset: preset,                              // R-46-4: 宛先はプリセットしない（ドロップだけ例外。R-93）
-            _history, _quickAccess, _currentFolder,
-            acceptText: "OK",
-            hints: ["Shift+Enter:フォルダ参照   ↑:フォルダ履歴   ↓:クイックアクセス"],
-            // R-41-6: 差分の主経路。衝突のたびに問う方式より優先する。
-            // R-51: 移動のダイアログはコピーと同一仕様（文言だけが違う）
-            optionText: DifferentialOptionAvailable(virtualSource: false) ? DifferentialOptionText : null);
-
-        if (dialog.ShowDialog(this) != DialogResult.OK) return TransferStep.Cancelled;
-
-        if (dialog.Path.Length == 0)
+        string destination;
+        bool differentialOnly;
+        while (true)
         {
-            // R-63 / R-63-2: 空欄はコピーならリネームコピー、移動ならエラー。
-            // ドロップ（R-93）の空欄は宛先を消したということなので、コピーでも入力に戻す
-            if (moving || sources is not null)
+            using var dialog = new PathInputDialog(
+                $"ファイルの{verb}",
+                heading: $"{what} の{verb}先は？",
+                preset: preset,                              // R-46-4: 宛先はプリセットしない（ドロップだけ例外。R-93）
+                _history, _quickAccess, folder,
+                acceptText: "OK",
+                hints: ["Shift+Enter:フォルダ参照   ↑:フォルダ履歴   ↓:クイックアクセス"],
+                // R-41-6: 差分の主経路。衝突のたびに問う方式より優先する。
+                // R-51: 移動のダイアログはコピーと同一仕様（文言だけが違う）
+                optionText: DifferentialOptionAvailable(virtualSource: false) ? DifferentialOptionText : null);
+
+            if (dialog.ShowDialog(this) != DialogResult.OK) return TransferStep.Cancelled;
+
+            if (dialog.Path.Length == 0)
             {
-                MessageBox.Show(this, $"{verb}先を指定してください。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return TransferCore(moving, sources, preset);
+                // R-63 / R-63-2: 空欄はコピーならリネームコピー、移動ならエラー。
+                // ドロップ（R-93）の空欄は宛先を消したということなので、コピーでも入力に戻す
+                if (moving || sources is not null)
+                {
+                    MessageBox.Show(this, $"{verb}先を指定してください。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    continue;
+                }
+                return RenameCopy(paths);
             }
-            return RenameCopy(paths);
-        }
 
-        // R-61: 相対パスはカレントフォルダ基準で解決する
-        if (PathResolver.Resolve(_currentFolder, dialog.Path, Environment.GetEnvironmentVariable) is not { } destination)
-        {
+            // R-61: 相対パスはカレントフォルダ基準で解決する
+            if (PathResolver.Resolve(folder, dialog.Path, Environment.GetEnvironmentVariable) is { } resolved)
+            {
+                destination = resolved;
+                differentialOnly = dialog.OptionChecked;
+                break;
+            }
             MessageBox.Show(this, $"{dialog.Path} は宛先として解決できません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return TransferCore(moving, sources, preset);
         }
 
         if (!Directory.Exists(destination))
@@ -1047,12 +1056,12 @@ public sealed class MainForm : Form, IBookmarkHost
         // 次に同じ宛先へ送るとき、↑ の先頭で拾えることに価値がある
         _history.Remember(destination);
 
-        var completed = ExecuteTransfer(paths, destination, moving, differentialOnly: dialog.OptionChecked);
+        var completed = ExecuteTransfer(paths, destination, moving, differentialOnly);
 
         // R-42: コピーはマークを保持し、移動は元が消えるのでマークも消える。
         // ただし中断・失敗したときは元が残っているので、やり直せるようマークも残す。
         // ドロップ（sources あり）ではマークを動かさない（A-01）
-        if (moving && completed && sources is null) { _list.State.ClearMarks(); RefreshStatus(); }
+        if (moving && completed && sources is null && StillIn(folder)) { _list.State.ClearMarks(); RefreshStatus(); }
         Reload();
         // 中断・失敗したら、ドロップの続き（移動のダイアログ）は出さない
         return completed ? TransferStep.Proceed : TransferStep.Cancelled;
@@ -1269,6 +1278,7 @@ public sealed class MainForm : Form, IBookmarkHost
     {
         var targets = CommandTargets();
         if (targets.Count == 0) return true;
+        var folder = _currentFolder;
 
         var deleted = RunOperation(silentOverwrite: false, operation =>
         {
@@ -1276,7 +1286,7 @@ public sealed class MainForm : Form, IBookmarkHost
         });
 
         // 中断・失敗したときは消えていないので、マークを残してやり直せるようにする
-        if (deleted) { _list.State.ClearMarks(); RefreshStatus(); }
+        if (deleted && StillIn(folder)) { _list.State.ClearMarks(); RefreshStatus(); }
         Reload();
         return true;
     }
@@ -1331,6 +1341,7 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool RenameTargets()
     {
         string? renamed = null;
+        var folder = _currentFolder;
         // A-01: 改名でマークを失わない。付け替えた名前へマークを移す
         var state = _list.State;
         var marks = state.Marks.Select(i => state.Entries[i].Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1349,7 +1360,8 @@ public sealed class MainForm : Form, IBookmarkHost
                         return "名前が変わっていません。別の名前を入力してください。";
                     // 大文字小文字だけの変更は同じファイルなので衝突ではない
                     if (string.Equals(value, target.Name, StringComparison.OrdinalIgnoreCase)) return null;
-                    var candidate = Path.Combine(_currentFolder, value);
+                    // R-10: ツリーから変えるときは一覧と別のフォルダの項目なので、項目の親で重なりを見る
+                    var candidate = Path.Combine(Path.GetDirectoryName(target.FullPath) ?? folder, value);
                     return File.Exists(candidate) || Directory.Exists(candidate)
                         ? $"{value} は既に存在します。別の名前を入力してください。"
                         : null;
@@ -1365,7 +1377,8 @@ public sealed class MainForm : Form, IBookmarkHost
         }
 
         // 名前が変わるとソート順の位置も変わる。カーソルは新しい名前に付いていく（卓駆と同じ）
-        Reload(renamed, marks);
+        if (StillIn(folder)) Reload(renamed, marks);
+        else Reload();
         return true;
     }
 
@@ -1440,13 +1453,14 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool CreateFolder()
     {
         var preset = _list.State.Cursor is { IsParent: false } cursor ? cursor.Name : "";
+        var folder = _currentFolder;   // R-7: ダイアログの間に移動が終わっても、始めたフォルダに作る
 
         using var dialog = new TextInputDialog(
             "フォルダの作成", "新しく作成するフォルダの名前は？", preset,
             validate: value =>
             {
                 if (FileNameRules.Validate(value) is { } invalid) return invalid;
-                var candidate = Path.Combine(_currentFolder, value);
+                var candidate = Path.Combine(folder, value);
                 return File.Exists(candidate) || Directory.Exists(candidate)
                     ? $"{value} は既に存在します。別の名前を入力してください。"
                     : null;
@@ -1454,7 +1468,7 @@ public sealed class MainForm : Form, IBookmarkHost
 
         if (dialog.ShowDialog(this) != DialogResult.OK) return true;
 
-        var created = Path.Combine(_currentFolder, dialog.Value);
+        var created = Path.Combine(folder, dialog.Value);
         var missing = UndoRecorder.MissingLevels(created);
         try
         {
@@ -1481,12 +1495,13 @@ public sealed class MainForm : Form, IBookmarkHost
         var targets = CommandTargets();
         if (targets.Count == 0) return true;
 
+        var start = _currentFolder;
         using var dialog = new ShortcutDialog();
         if (dialog.ShowDialog(this) != DialogResult.OK) return true;
 
         var folder = dialog.OnDesktop
             ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
-            : _currentFolder;
+            : start;
 
         WriteShortcuts(dialog, folder, targets.Select(t => t.FullPath).ToList());
         return true;
@@ -1568,11 +1583,14 @@ public sealed class MainForm : Form, IBookmarkHost
     private bool MarkByWildcard()
     {
         var preset = _list.State.Cursor is { IsParent: false, Extension.Length: > 0 } cursor ? $"*{cursor.Extension}" : "*.*";
+        var folder = _currentFolder;
         using var dialog = new TextInputDialog(
             "ワイルドカードで選択", "選択する名前のパターンは？", preset,
             validate: value => value.Length == 0 ? "パターンを入力してください。" : null);
 
         if (dialog.ShowDialog(this) != DialogResult.OK) return true;
+        // ダイアログの間に別のフォルダへ移っていたら、そのフォルダの項目にはマークしない
+        if (!StillIn(folder)) { Reload(); return true; }
         return MarkCommand(state => state.MarkByWildcard(dialog.Value));
     }
 
@@ -1608,13 +1626,19 @@ public sealed class MainForm : Form, IBookmarkHost
             return true;
         }
 
-        using var dialog = new ConcatDialog(targets, _history, _currentFolder);
+        return ConcatFiles(targets, _currentFolder);
+    }
+
+    /// <summary>入力し直しでも、対象と基準のフォルダは始めたときのもの（R-7）。</summary>
+    private bool ConcatFiles(List<Entry> targets, string folder)
+    {
+        using var dialog = new ConcatDialog(targets, _history, folder);
         if (dialog.ShowDialog(this) != DialogResult.OK) return true;
 
-        if (PathResolver.Resolve(_currentFolder, dialog.Destination, Environment.GetEnvironmentVariable) is not { } destination)
+        if (PathResolver.Resolve(folder, dialog.Destination, Environment.GetEnvironmentVariable) is not { } destination)
         {
             MessageBox.Show(this, "連結先を解決できません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return ConcatFiles();
+            return ConcatFiles(targets, folder);
         }
 
         var existed = File.Exists(destination);
@@ -1622,7 +1646,7 @@ public sealed class MainForm : Form, IBookmarkHost
         {
             FileConcat.Concat([.. dialog.Sources.Select(e => e.FullPath)], destination,
                 dialog.CutEof, dialog.AppendNewLine);
-            _history.Remember(Path.GetDirectoryName(destination) ?? _currentFolder);
+            _history.Remember(Path.GetDirectoryName(destination) ?? folder);
             if (!existed) _recorder?.AddCreated(destination);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -2419,13 +2443,14 @@ public sealed class MainForm : Form, IBookmarkHost
     private void CopyFromArchiveViaDialog(VirtualItems items, string preset)
     {
         var what = items.Items.Count == 1 ? items.Items[0].Name : $"{items.Items.Count} 個の項目";
+        var folder = _currentFolder;
         while (true)
         {
             using var dialog = new PathInputDialog(
                 "ファイルのコピー",
                 heading: $"{what} のコピー先は？",
                 preset: preset,
-                _history, _quickAccess, _currentFolder,
+                _history, _quickAccess, folder,
                 acceptText: "OK",
                 hints: ["Shift+Enter:フォルダ参照   ↑:フォルダ履歴   ↓:クイックアクセス"],
                 optionText: DifferentialOptionAvailable(virtualSource: true) ? DifferentialOptionText : null);
@@ -2436,7 +2461,7 @@ public sealed class MainForm : Form, IBookmarkHost
                 MessageBox.Show(this, "コピー先を指定してください。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 continue;
             }
-            if (PathResolver.Resolve(_currentFolder, dialog.Path, Environment.GetEnvironmentVariable) is not { } destination)
+            if (PathResolver.Resolve(folder, dialog.Path, Environment.GetEnvironmentVariable) is not { } destination)
             {
                 MessageBox.Show(this, $"{dialog.Path} は宛先として解決できません。", "ReTAC", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 continue;
@@ -3326,6 +3351,9 @@ public sealed class MainForm : Form, IBookmarkHost
 
     /// <summary>R-7: 最後に出した表示要求の番号。古い列挙の結果を捨てるために使う。</summary>
     private int _openGeneration;
+
+    /// <summary>今の一覧が、コマンドを始めたときのフォルダのものか（R-7）。違えばマークやカーソルに触らない。</summary>
+    private bool StillIn(string folder) => PathEquals(folder, _currentFolder);
 
     private static bool PathEquals(string a, string b) =>
         string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b),

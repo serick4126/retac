@@ -35,7 +35,8 @@ public static class TransferGuards
         var inner = Path.TrimEndingDirectorySeparator(destination);
         return string.Equals(outer, inner, StringComparison.OrdinalIgnoreCase)
             // 名前が前方一致するだけの別フォルダ（C:\work と C:\work2）を巻き込まないよう
-            // 区切り文字まで見る
-            || inner.StartsWith(outer + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            // 区切り文字まで見る。ドライブのルートは末尾がもう区切りなので足さない（V-05）
+            || inner.StartsWith(Path.EndsInDirectorySeparator(outer) ? outer : outer + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
     }
 }

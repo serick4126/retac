@@ -24,6 +24,15 @@ public class TransferGuardsTests
     }
 
     [Fact]
+    public void ドライブのルートをその中へ送る操作を見つける()
+    {
+        // V-05: ルートは末尾が区切りなので、区切りをもう 1 つ足すと中のフォルダを見落とす
+        Assert.True(TransferGuards.IsInsideOrSame(@"E:\backup", @"E:\"));
+        Assert.True(TransferGuards.IsInsideOrSame(@"\\s\share\a", @"\\s\share"));
+        Assert.False(TransferGuards.IsInsideOrSame(@"F:\a", @"E:\"));
+    }
+
+    [Fact]
     public void 名前が前方一致するだけの別フォルダは外さない()
     {
         Assert.False(TransferGuards.IsInsideOrSame(@"C:\work2", @"C:\work"));

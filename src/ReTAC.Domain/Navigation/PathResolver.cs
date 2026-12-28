@@ -49,8 +49,17 @@ public static class PathResolver
         input = PathExpression.Expand(input, env);
         if (InputText.TrimEdge(input).Length == 0) return null;
 
-        // 絶対パス・UNC は明示的な指定なのでそのまま採る（R-52-4 と同じ考え方）
-        if (Path.IsPathRooted(input)) return Path.GetFullPath(input);
+        // R-61: `C:` と `C:foo` は Windows ではプロセスの作業フォルダが基準になり、画面から行き先が分からない。
+        // `C:` はルートとして扱い、区切りの無い `C:foo` は解決できないものにする
+        if (input.Length >= 2 && input[1] == ':' && char.IsAsciiLetter(input[0]))
+        {
+            if (input.Length == 2) input += '\\';
+            else if (Array.IndexOf(Separators, input[2]) < 0) return null;
+        }
+
+        // 絶対パス・UNC は明示的な指定なのでそのまま採る（R-52-4 と同じ考え方）。`\foo` は今のフォルダのドライブが基準
+        if (Path.IsPathRooted(input))
+            return Path.IsPathFullyQualified(input) ? Path.GetFullPath(input) : Path.GetFullPath(input, currentFolder);
 
         var root = Path.GetPathRoot(currentFolder);
         if (string.IsNullOrEmpty(root)) return null;
@@ -71,6 +80,7 @@ public static class PathResolver
             parts.Add(segment);
         }
 
-        return parts.Count == 0 ? root : Path.Combine(root, string.Join('\\', parts));
+        // 末尾の点や空白を Windows と同じ形にそろえる。そろえないと、まだ無いフォルダでは自分の中への転送を見落とす
+        return parts.Count == 0 ? root : Path.GetFullPath(Path.Combine(root, string.Join('\\', parts)));
     }
 }

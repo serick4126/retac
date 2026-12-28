@@ -57,6 +57,22 @@ public class PathResolverTests
         Assert.Equal(@"D:\dest", PathResolver.Resolve(@"C:\a\b", @"D:\dest", _ => null));
     }
 
+    [Theory]
+    [InlineData("C:", @"C:\")]
+    [InlineData("D:", @"D:\")]
+    [InlineData("C:foo", null)]
+    [InlineData(@"\foo", @"C:\foo")]
+    public void ドライブ名だけはルートで_区切りの無い書き方は解決できない(string input, string? expected) =>
+        // R-61: どちらもプロセスの作業フォルダが基準になり、画面から行き先が分からない
+        Assert.Equal(expected, PathResolver.Resolve(@"C:\work", input, _ => null));
+
+    [Theory]
+    [InlineData(@"src.\new", @"C:\work\src\new")]
+    [InlineData(@"src\new.", @"C:\work\src\new")]
+    public void 末尾の点はWindowsと同じ形にそろえる(string input, string expected) =>
+        // R-61: まだ無いフォルダでも、自分の中への転送を見つけられる
+        Assert.Equal(expected, PathResolver.Resolve(@"C:\work", input, _ => null));
+
     [Fact]
     public void 空欄は解決できない()
     {
