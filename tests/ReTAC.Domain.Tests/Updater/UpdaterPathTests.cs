@@ -266,24 +266,39 @@ public sealed class UpdaterPathTests : IDisposable
         var end = PendingQuitWatch.Wait(() => { clock += TimeSpan.FromSeconds(1); return [Silent]; },
                                         () => clock += TimeSpan.FromSeconds(0.5), clock: () => clock);
         Assert.Equal(PendingQuitEnd.GaveUp, end);
-        Assert.InRange(clock.TotalSeconds, 60, 62);
+        Assert.InRange(clock.TotalSeconds, 600, 602);
     }
 
     [Fact]
     public void 問い合わせが遅くても実際に経った時間で打ち切る()
     {
-        // 応答しない ReTAC への問い合わせは、1 回に 5 秒（SendMessageTimeout）かかる。回数で数えると 120 回で 11 分になる
+        // 応答しない ReTAC への問い合わせは、1 回に 5 秒（SendMessageTimeout）かかる。回数で数えると 1200 回で 110 分になる
         var clock = TimeSpan.Zero;
         var probes = 0;
         var end = PendingQuitWatch.Wait(() => { probes++; clock += TimeSpan.FromSeconds(5); return [Silent]; },
                                         () => clock += TimeSpan.FromSeconds(0.5), clock: () => clock);
         Assert.Equal(PendingQuitEnd.GaveUp, end);
-        Assert.InRange(clock.TotalSeconds, 60, 66);   // 上限に届いた問い合わせの分だけ超える
-        Assert.InRange(probes, 11, 13);
+        Assert.InRange(clock.TotalSeconds, 600, 606);   // 上限に届いた問い合わせの分だけ超える
+        Assert.InRange(probes, 108, 112);
     }
 
     [Fact]
-    public void 既定の上限は60秒() => Assert.Equal(TimeSpan.FromSeconds(60), PendingQuitWatch.DefaultUnknownLimit);
+    public void 既定の上限は10分() => Assert.Equal(TimeSpan.FromMinutes(10), PendingQuitWatch.DefaultUnknownLimit);
+
+    [Fact]
+    public void 答えの無いReTACが後から終われば起動し直す()
+    {
+        // 固まっていた ReTAC が、数分後に終了依頼を処理して終わる。先に打ち切ると、ReTAC が 1 つも残らない
+        var clock = TimeSpan.Zero;
+        var end = PendingQuitWatch.Wait(() =>
+        {
+            clock += TimeSpan.FromSeconds(5);
+            return clock < TimeSpan.FromMinutes(3) ? [Silent] : [Gone];
+        }, () => clock += TimeSpan.FromSeconds(0.5), clock: () => clock);
+
+        Assert.Equal(PendingQuitEnd.AllExited, end);
+        Assert.True(PendingQuitWatch.ShouldRelaunch(end, [(true, true)]));
+    }
 
     [Fact]
     public void 答えているReTACがあれば上限を数えない()

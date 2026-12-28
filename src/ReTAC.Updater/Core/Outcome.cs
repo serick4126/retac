@@ -27,6 +27,13 @@ public static class Outcome
         return stoppedAnyReTac || (workRunning && replacingStarted);
     }
 
+    /// <summary>
+    /// R-109-4: 結果の画面を出さずに閉じるか。更新が完了し、ReTAC も起動でき、ほかに伝えることが無いときだけ。
+    /// </summary>
+    /// <param name="hasMore">詳細か、前回の更新で残ったフォルダの案内がある</param>
+    public static bool ClosesItself(ReplaceResult result, bool launched, bool launchSucceeded, bool hasMore) =>
+        result == ReplaceResult.Completed && launched && launchSucceeded && !hasMore;
+
     /// <summary>結果の文。</summary>
     /// <param name="launched">ReTAC を起動したか（<see cref="ShouldLaunch"/>）</param>
     /// <param name="launchSucceeded">起動に成功したか。起動していなければ見ない</param>

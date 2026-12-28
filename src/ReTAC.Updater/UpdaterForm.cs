@@ -218,6 +218,13 @@ internal sealed class UpdaterForm : Form
             message += Environment.NewLine + "前回の更新で残ったフォルダがあります。不要なら消してください。";
             detail = string.Join(Environment.NewLine, new[] { detail, string.Join(Environment.NewLine, leftovers) }.Where(d => !string.IsNullOrEmpty(d)));
         }
+        // R-109-4: 完了して伝えることが無ければ、起動し直した ReTAC の後ろに画面を残さずに閉じる
+        if (Outcome.ClosesItself(report.Result, _launched, _launchOk, !string.IsNullOrEmpty(detail)))
+        {
+            _finished = true;
+            Close();
+            return;
+        }
         Finish(message, detail);
     }
 
@@ -262,7 +269,7 @@ internal sealed class UpdaterForm : Form
         if (requested.Count == 0) return;   // 頼んでいなければ、終わっても起動し直さない
 
         // 送っている最中の依頼の返事を先に待ってから問い合わせる（PendingQuitWatch.FollowAsync）。
-        // 1 巡の問い合わせは ReTAC ごとに同時に行い、答えが無い状態だけが続けば実際に経った 60 秒で打ち切る（INV-UPDATER-NO-DEADLOCK）
+        // 1 巡の問い合わせは ReTAC ごとに同時に行い、答えが無い状態だけが続けば実際に経った 10 分で打ち切る（INV-UPDATER-NO-DEADLOCK）
         var ids = requested.Select(t => t.Process.Id).ToList();
         var end = await PendingQuitWatch.FollowAsync(
             requested.Select(t => t.InFlight).OfType<Task>(),
@@ -635,6 +642,8 @@ internal sealed class UpdaterForm : Form
     {
         if (IsDisposed) return;
         _finished = true;
+        // R-109-4: 起動し直した ReTAC の後ろに、結果の画面が隠れないようにする
+        if (_launched) TopMost = true;
         Idle(text, detail);
         _link.Visible = false;
         SetButtons(("close", "閉じる"));

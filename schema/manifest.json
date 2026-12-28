@@ -8414,7 +8414,7 @@
       },
       {
         "file": "src/ReTAC.Updater/Core/PendingQuitWatch.cs",
-        "line": 114
+        "line": 115
       },
       {
         "file": "src/ReTAC.Updater/Core/Protocol.cs",
@@ -8430,11 +8430,11 @@
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 254
+        "line": 261
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 302
+        "line": 309
       }
     ],
     "M-1": [
@@ -9954,11 +9954,11 @@
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 224
+        "line": 231
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 254
+        "line": 261
       }
     ],
     "R-109-4": [
@@ -9973,6 +9973,10 @@
       {
         "file": "src/ReTAC.Updater/Core/Outcome.cs",
         "line": 10
+      },
+      {
+        "file": "src/ReTAC.Updater/Core/Outcome.cs",
+        "line": 31
       },
       {
         "file": "src/ReTAC.Updater/Core/Protocol.cs",
@@ -10008,11 +10012,19 @@
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 338
+        "line": 221
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 579
+        "line": 345
+      },
+      {
+        "file": "src/ReTAC.Updater/UpdaterForm.cs",
+        "line": 586
+      },
+      {
+        "file": "src/ReTAC.Updater/UpdaterForm.cs",
+        "line": 645
       }
     ],
     "R-109-5": [
@@ -10064,19 +10076,19 @@
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 254
+        "line": 261
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 493
+        "line": 500
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 556
+        "line": 563
       },
       {
         "file": "src/ReTAC.Updater/UpdaterForm.cs",
-        "line": 670
+        "line": 679
       }
     ],
     "R-11": [

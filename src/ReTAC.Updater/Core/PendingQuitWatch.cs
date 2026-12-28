@@ -47,8 +47,9 @@ public static class PendingQuitWatch
     /// <summary>
     /// 答えが無い状態が続いてよい時間の既定。<b>実際に経った時間で数える</b>（応答しない ReTAC への問い合わせは 1 回に最大 5 秒かかるので、
     /// 回数で数えると実際の待ちが何倍にも延びる）。
+    /// 短いと、固まっていた ReTAC が後から終了して 1 つも残らない。見届けは画面を閉じた後か結果を出した後だけなので、長く待っても画面は止まらない。
     /// </summary>
-    public static readonly TimeSpan DefaultUnknownLimit = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan DefaultUnknownLimit = TimeSpan.FromMinutes(10);
 
     /// <summary>
     /// 送っている最中の依頼の返事を先に待ってから、<see cref="Wait"/> で見届ける。
@@ -90,7 +91,7 @@ public static class PendingQuitWatch
 
     /// <param name="probe">頼んだ ReTAC それぞれの様子を調べる（応答しない ReTAC には 1 回に数秒かかりうる）</param>
     /// <param name="pause">次に調べるまで待つ</param>
-    /// <param name="unknownLimit">まだ決まっていない ReTAC がどれも答えない状態が、実際にこの時間続いたら打ち切る。既定は 60 秒</param>
+    /// <param name="unknownLimit">まだ決まっていない ReTAC がどれも答えない状態が、実際にこの時間続いたら打ち切る。既定は <see cref="DefaultUnknownLimit"/></param>
     /// <param name="clock">経過時間を測る単調な時計。既定は Stopwatch（テストから差し替える）</param>
     public static PendingQuitEnd Wait(Func<IReadOnlyList<PendingQuitState>> probe, Action pause,
                                       TimeSpan? unknownLimit = null, Func<TimeSpan>? clock = null)

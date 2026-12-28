@@ -170,6 +170,18 @@ public class UpdaterDecisionTests
         Assert.Equal(expected, Outcome.Message(result, Reason.CannotConnect, launched, succeeded, "v2.8.0"));
 
     [Fact]
+    public void 完了して起動でき伝えることが無いときだけ自動で閉じる()
+    {
+        bool[] both = [false, true];
+        foreach (ReplaceResult result in Enum.GetValues(typeof(ReplaceResult)))
+            foreach (var launched in both)
+                foreach (var succeeded in both)
+                    foreach (var hasMore in both)
+                        Assert.Equal(result == ReplaceResult.Completed && launched && succeeded && !hasMore,
+                            Outcome.ClosesItself(result, launched, succeeded, hasMore));
+    }
+
+    [Fact]
     public void すべての理由に文がある()
     {
         foreach (Reason reason in Enum.GetValues(typeof(Reason)))
